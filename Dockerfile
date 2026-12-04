@@ -29,5 +29,6 @@ COPY --from=builder /app/src ./src
 COPY --from=builder /app/next.config.ts ./
 COPY --from=builder /app/tsconfig.json ./
 USER node
-EXPOSE 3000
-CMD ["npm", "run", "start"]
+ENV PORT=10000
+EXPOSE 10000
+CMD ["sh", "-c", "npm run start"]
