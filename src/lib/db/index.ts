@@ -9,12 +9,22 @@ const globalForDb = globalThis as unknown as {
 
 function resolveDbPath() {
   const custom = process.env.DATABASE_PATH;
-  if (custom) return path.isAbsolute(custom) ? custom : path.join(process.cwd(), custom);
-  return path.join(process.cwd(), "data", "riyaz.db");
+  if (custom) {
+    return path.isAbsolute(custom)
+      ? custom
+      : path.join(/*turbopackIgnore: true*/ process.cwd(), custom);
+  }
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "riyaz.db");
 }
 
 function ensureSchema(db: Database.Database) {
-  const schemaPath = path.join(process.cwd(), "src", "lib", "db", "schema.sql");
+  const schemaPath = path.join(
+    /*turbopackIgnore: true*/ process.cwd(),
+    "src",
+    "lib",
+    "db",
+    "schema.sql"
+  );
   const sql = fs.readFileSync(schemaPath, "utf8");
   db.exec(sql);
 }
