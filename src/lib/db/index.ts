@@ -7,6 +7,7 @@ import {
 } from "@libsql/client";
 import fs from "fs";
 import path from "path";
+import { SCHEMA_SQL } from "@/lib/db/schema";
 
 type Executor = Client | Transaction;
 
@@ -43,16 +44,7 @@ function createDbClient(): Client {
 async function ensureSchema(client: Client) {
   if (globalForDb.__riyazSchemaReady) return;
 
-  const schemaPath = path.join(
-    /*turbopackIgnore: true*/ process.cwd(),
-    "src",
-    "lib",
-    "db",
-    "schema.sql"
-  );
-  const sql = fs.readFileSync(schemaPath, "utf8");
-  const statements = sql
-    .split(";")
+  const statements = SCHEMA_SQL.split(";")
     .map((chunk) =>
       chunk
         .split("\n")
