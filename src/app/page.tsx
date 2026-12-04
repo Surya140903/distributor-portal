@@ -3,6 +3,8 @@ import { ensureSeeded } from "@/lib/db/seed";
 import { findUserById } from "@/lib/db/queries";
 import { getSession } from "@/lib/session";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   await ensureSeeded();
   const session = await getSession();

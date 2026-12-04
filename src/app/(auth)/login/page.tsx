@@ -1,6 +1,8 @@
 import { LoginForm } from "@/components/shared/login-form";
 import { ensureSeeded } from "@/lib/db/seed";
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage({
   searchParams,
 }: {

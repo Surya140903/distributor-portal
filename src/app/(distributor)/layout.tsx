@@ -3,6 +3,8 @@ import { AppShell } from "@/components/shared/app-shell";
 import { CartProvider } from "@/components/distributor/cart-context";
 import { countUnread } from "@/lib/db/notifications";
 
+export const dynamic = "force-dynamic";
+
 export default async function DistributorLayout({
   children,
 }: {

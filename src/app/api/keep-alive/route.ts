@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { ensureSeeded } from "@/lib/db/seed";
 
+export const dynamic = "force-dynamic";
+
 /** Lightweight ping to keep the process/DB warm. */
 export async function GET() {
   await ensureSeeded();
