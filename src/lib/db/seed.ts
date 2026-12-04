@@ -48,7 +48,8 @@ export async function seedDatabase() {
   const db = getDb();
 
   // Prepare password hashes outside the lock
-  const hashedUsers = [];
+  const hashedUsers: Array<(typeof SEED_USERS)[number] & { password_hash: string }> =
+    [];
   for (const u of SEED_USERS) {
     hashedUsers.push({
       ...u,
