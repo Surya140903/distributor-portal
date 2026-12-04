@@ -9,7 +9,7 @@ export async function requireUser(role?: UserRole): Promise<User> {
   const session = await getSession();
   if (!session) redirect("/login");
 
-  const user = findUserById(session.userId);
+  const user = await findUserById(session.userId);
   if (!user || !user.is_active) redirect("/login");
 
   if (role && user.role !== role) {

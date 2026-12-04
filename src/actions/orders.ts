@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { placeOrder as placeOrderDb, updateOrderStatus as updateStatusDb } from "@/lib/db/orders";
+import {
+  placeOrder as placeOrderDb,
+  updateOrderStatus as updateStatusDb,
+} from "@/lib/db/orders";
 import type { OrderStatus } from "@/lib/types";
 
 export async function placeOrder(
@@ -13,7 +16,7 @@ export async function placeOrder(
   if (!items.length) return { error: "Cart is empty." };
 
   try {
-    const order = placeOrderDb(user.id, items, notes || null);
+    const order = await placeOrderDb(user.id, items, notes || null);
     revalidatePath("/distributor/orders");
     revalidatePath("/distributor/catalog");
     revalidatePath("/admin/orders");
@@ -32,7 +35,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   }
 
   try {
-    updateStatusDb(orderId, status, user.id, user.role);
+    await updateStatusDb(orderId, status, user.id, user.role);
   } catch (e) {
     return {
       error: e instanceof Error ? e.message : "Failed to update order status.",

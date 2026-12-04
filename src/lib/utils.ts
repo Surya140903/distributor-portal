@@ -23,7 +23,12 @@ export function formatDateTime(iso: string) {
 
 export function productImageUrl(path: string | null | undefined) {
   if (!path) return null;
-  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("/")) {
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("data:") ||
+    path.startsWith("/")
+  ) {
     return path;
   }
   return `/uploads/products/${path}`;

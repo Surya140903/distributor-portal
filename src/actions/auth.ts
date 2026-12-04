@@ -19,7 +19,7 @@ export async function signIn(formData: FormData) {
     return { error: "Login name and password are required." };
   }
 
-  const user = findUserByLogin(loginName);
+  const user = await findUserByLogin(loginName);
   if (!user?.password_hash) {
     return { error: "Invalid login name or password." };
   }

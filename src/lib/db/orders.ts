@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { execute, queryAll, queryOne, withTransaction } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { maybeEmitStockAlerts } from "@/lib/db/inventory";
 import {
@@ -14,33 +14,30 @@ function nextOrderNumber() {
   return `ORD-${stamp}${rand}`;
 }
 
-export function placeOrder(
+export async function placeOrder(
   distributorId: string,
   items: { product_id: string; quantity: number }[],
   notes?: string | null
 ) {
   if (!items.length) throw new Error("Order must contain at least one item");
 
-  const db = getDb();
-  const dist = db
-    .prepare(
-      `SELECT * FROM users WHERE id = ? AND role = 'DISTRIBUTOR' AND is_active = 1`
-    )
-    .get(distributorId) as
-    | { id: string; full_name: string; phone_number: string | null }
-    | undefined;
-  if (!dist) throw new Error("Only active distributors can place orders");
+  return withTransaction(async () => {
+    const dist = await queryOne(
+      `SELECT * FROM users WHERE id = ? AND role = 'DISTRIBUTOR' AND is_active = 1`,
+      [distributorId]
+    );
+    if (!dist) throw new Error("Only active distributors can place orders");
 
-  const orderId = newId();
-  const orderNumber = nextOrderNumber();
-  const stamp = nowIso();
+    const orderId = newId();
+    const orderNumber = nextOrderNumber();
+    const stamp = nowIso();
 
-  const tx = db.transaction(() => {
-    db.prepare(
+    await execute(
       `INSERT INTO orders (
         id, order_number, distributor_id, status, total_amount, notes, created_at, updated_at, stock_restored
-      ) VALUES (?, ?, ?, 'pending', 0, ?, ?, ?, 0)`
-    ).run(orderId, orderNumber, distributorId, notes || null, stamp, stamp);
+      ) VALUES (?, ?, ?, 'pending', 0, ?, ?, ?, 0)`,
+      [orderId, orderNumber, distributorId, notes || null, stamp, stamp]
+    );
 
     let total = 0;
 
@@ -49,81 +46,75 @@ export function placeOrder(
         throw new Error("Invalid quantity");
       }
 
-      const product = db
-        .prepare(
-          `SELECT * FROM products WHERE id = ? AND is_active = 1`
-        )
-        .get(item.product_id) as
-        | {
-            id: string;
-            name: string;
-            sku: string;
-            price: number;
-            stock_qty: number;
-            low_stock_threshold: number;
-          }
-        | undefined;
+      const product = await queryOne(
+        `SELECT * FROM products WHERE id = ? AND is_active = 1`,
+        [item.product_id]
+      );
 
       if (!product) throw new Error("Product not found or inactive");
-      if (product.stock_qty < item.quantity) {
+      if (Number(product.stock_qty) < item.quantity) {
         throw new Error(
           `Insufficient stock for ${product.name} (available: ${product.stock_qty}, requested: ${item.quantity})`
         );
       }
 
-      const oldQty = product.stock_qty;
+      const oldQty = Number(product.stock_qty);
       const newQty = oldQty - item.quantity;
-      const lineTotal = product.price * item.quantity;
+      const lineTotal = Number(product.price) * item.quantity;
       total += lineTotal;
 
-      db.prepare(
-        `UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?`
-      ).run(newQty, stamp, product.id);
+      await execute(
+        `UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?`,
+        [newQty, stamp, String(product.id)]
+      );
 
-      db.prepare(
+      await execute(
         `INSERT INTO order_items (
           id, order_id, product_id, product_name, product_sku, unit_price, quantity, line_total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        newId(),
-        orderId,
-        product.id,
-        product.name,
-        product.sku,
-        product.price,
-        item.quantity,
-        lineTotal
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          newId(),
+          orderId,
+          String(product.id),
+          String(product.name),
+          String(product.sku),
+          Number(product.price),
+          item.quantity,
+          lineTotal,
+        ]
       );
 
-      db.prepare(
+      await execute(
         `INSERT INTO inventory_transactions (
           id, product_id, delta, reason, order_id, actor_id, note, stock_after, created_at
-        ) VALUES (?, ?, ?, 'order_reserve', ?, ?, ?, ?, ?)`
-      ).run(
-        newId(),
-        product.id,
-        -item.quantity,
-        orderId,
-        distributorId,
-        `Reserved for order ${orderNumber}`,
-        newQty,
-        stamp
+        ) VALUES (?, ?, ?, 'order_reserve', ?, ?, ?, ?, ?)`,
+        [
+          newId(),
+          String(product.id),
+          -item.quantity,
+          orderId,
+          distributorId,
+          `Reserved for order ${orderNumber}`,
+          newQty,
+          stamp,
+        ]
       );
 
-      maybeEmitStockAlerts(
-        product.id,
-        product.name,
-        product.low_stock_threshold,
+      await maybeEmitStockAlerts(
+        String(product.id),
+        String(product.name),
+        Number(product.low_stock_threshold),
         oldQty,
         newQty
       );
     }
 
-    db.prepare(
-      `UPDATE orders SET total_amount = ?, updated_at = ? WHERE id = ?`
-    ).run(total, stamp, orderId);
+    await execute(
+      `UPDATE orders SET total_amount = ?, updated_at = ? WHERE id = ?`,
+      [total, stamp, orderId]
+    );
 
-    notifyHeads(
+    await notifyHeads(
       "new_order",
       `New pending order ${orderNumber}`,
       `${dist.full_name} placed order ${orderNumber} for ₹${total}.`,
@@ -138,129 +129,114 @@ export function placeOrder(
 
     return { id: orderId, order_number: orderNumber, total_amount: total };
   });
-
-  return tx();
 }
 
-function restoreOrderStock(orderId: string, actorId: string) {
-  const db = getDb();
-  const order = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(orderId) as
-    | { id: string; order_number: string; stock_restored: number }
-    | undefined;
+async function restoreOrderStock(orderId: string, actorId: string) {
+  const order = await queryOne(`SELECT * FROM orders WHERE id = ?`, [orderId]);
   if (!order) throw new Error("Order not found");
   if (order.stock_restored) return;
 
-  const items = db
-    .prepare(
-      `SELECT * FROM order_items WHERE order_id = ? AND product_id IS NOT NULL`
-    )
-    .all(orderId) as {
-    product_id: string;
-    quantity: number;
-  }[];
+  const items = await queryAll(
+    `SELECT * FROM order_items WHERE order_id = ? AND product_id IS NOT NULL`,
+    [orderId]
+  );
 
   const stamp = nowIso();
   for (const item of items) {
-    const product = db
-      .prepare(`SELECT * FROM products WHERE id = ?`)
-      .get(item.product_id) as
-      | {
-          id: string;
-          name: string;
-          stock_qty: number;
-          low_stock_threshold: number;
-        }
-      | undefined;
+    const product = await queryOne(`SELECT * FROM products WHERE id = ?`, [
+      String(item.product_id),
+    ]);
     if (!product) continue;
 
-    const oldQty = product.stock_qty;
-    const newQty = oldQty + item.quantity;
-    db.prepare(
-      `UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?`
-    ).run(newQty, stamp, product.id);
-
-    db.prepare(
-      `INSERT INTO inventory_transactions (
-        id, product_id, delta, reason, order_id, actor_id, note, stock_after, created_at
-      ) VALUES (?, ?, ?, 'order_restore', ?, ?, ?, ?, ?)`
-    ).run(
-      newId(),
-      product.id,
-      item.quantity,
-      orderId,
-      actorId,
-      `Restored from order ${order.order_number}`,
-      newQty,
-      stamp
+    const oldQty = Number(product.stock_qty);
+    const newQty = oldQty + Number(item.quantity);
+    await execute(
+      `UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?`,
+      [newQty, stamp, String(product.id)]
     );
 
-    maybeEmitStockAlerts(
-      product.id,
-      product.name,
-      product.low_stock_threshold,
+    await execute(
+      `INSERT INTO inventory_transactions (
+        id, product_id, delta, reason, order_id, actor_id, note, stock_after, created_at
+      ) VALUES (?, ?, ?, 'order_restore', ?, ?, ?, ?, ?)`,
+      [
+        newId(),
+        String(product.id),
+        Number(item.quantity),
+        orderId,
+        actorId,
+        `Restored from order ${order.order_number}`,
+        newQty,
+        stamp,
+      ]
+    );
+
+    await maybeEmitStockAlerts(
+      String(product.id),
+      String(product.name),
+      Number(product.low_stock_threshold),
       oldQty,
       newQty
     );
   }
 
-  db.prepare(`UPDATE orders SET stock_restored = 1 WHERE id = ?`).run(orderId);
+  await execute(`UPDATE orders SET stock_restored = 1 WHERE id = ?`, [
+    orderId,
+  ]);
 }
 
-export function updateOrderStatus(
+export async function updateOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
   actorId: string,
   actorRole: "HEAD" | "DISTRIBUTOR"
 ) {
-  const db = getDb();
-
-  const tx = db.transaction(() => {
-    const order = db.prepare(`SELECT * FROM orders WHERE id = ?`).get(orderId) as
-      | {
-          id: string;
-          order_number: string;
-          distributor_id: string;
-          status: OrderStatus;
-        }
-      | undefined;
+  await withTransaction(async () => {
+    const order = await queryOne(`SELECT * FROM orders WHERE id = ?`, [
+      orderId,
+    ]);
     if (!order) throw new Error("Order not found");
 
+    const status = String(order.status) as OrderStatus;
+
     if (newStatus === "cancelled" && actorRole !== "HEAD") {
-      if (order.distributor_id !== actorId) throw new Error("Not allowed");
-      if (order.status !== "pending") {
+      if (String(order.distributor_id) !== actorId) {
+        throw new Error("Not allowed");
+      }
+      if (status !== "pending") {
         throw new Error("Distributors can only cancel pending orders");
       }
     } else if (actorRole !== "HEAD") {
       throw new Error("Only Head can update order status");
     }
 
-    if (newStatus === "accepted" && order.status !== "pending") {
+    if (newStatus === "accepted" && status !== "pending") {
       throw new Error("Only pending orders can be accepted");
     }
-    if (newStatus === "rejected" && order.status !== "pending") {
+    if (newStatus === "rejected" && status !== "pending") {
       throw new Error("Only pending orders can be rejected");
     }
-    if (newStatus === "dispatched" && order.status !== "accepted") {
+    if (newStatus === "dispatched" && status !== "accepted") {
       throw new Error("Only accepted orders can be dispatched");
     }
-    if (newStatus === "delivered" && order.status !== "dispatched") {
+    if (newStatus === "delivered" && status !== "dispatched") {
       throw new Error("Only dispatched orders can be marked delivered");
     }
     if (newStatus === "cancelled") {
-      if (!["pending", "accepted"].includes(order.status)) {
+      if (!["pending", "accepted"].includes(status)) {
         throw new Error("Order cannot be cancelled in current status");
       }
-      if (actorRole !== "HEAD" && order.status !== "pending") {
+      if (actorRole !== "HEAD" && status !== "pending") {
         throw new Error("Distributors can only cancel pending orders");
       }
     }
 
     if (newStatus === "rejected" || newStatus === "cancelled") {
-      restoreOrderStock(orderId, actorId);
+      await restoreOrderStock(orderId, actorId);
     }
 
     const stamp = nowIso();
-    db.prepare(
+    await execute(
       `UPDATE orders SET
         status = ?,
         updated_at = ?,
@@ -270,33 +246,32 @@ export function updateOrderStatus(
         rejected_at = CASE WHEN ? = 'rejected' THEN ? ELSE rejected_at END,
         cancelled_at = CASE WHEN ? = 'cancelled' THEN ? ELSE cancelled_at END,
         cancelled_by = CASE WHEN ? = 'cancelled' THEN ? ELSE cancelled_by END
-      WHERE id = ?`
-    ).run(
-      newStatus,
-      stamp,
-      newStatus,
-      stamp,
-      newStatus,
-      stamp,
-      newStatus,
-      stamp,
-      newStatus,
-      stamp,
-      newStatus,
-      stamp,
-      newStatus,
-      actorId,
-      orderId
+      WHERE id = ?`,
+      [
+        newStatus,
+        stamp,
+        newStatus,
+        stamp,
+        newStatus,
+        stamp,
+        newStatus,
+        stamp,
+        newStatus,
+        stamp,
+        newStatus,
+        stamp,
+        newStatus,
+        actorId,
+        orderId,
+      ]
     );
 
-    createNotification(
-      order.distributor_id,
+    await createNotification(
+      String(order.distributor_id),
       "order_status",
       `Order ${order.order_number} is now ${newStatus}`,
       `Your order ${order.order_number} status changed to ${newStatus}.`,
       { order_id: order.id, status: newStatus }
     );
   });
-
-  tx();
 }

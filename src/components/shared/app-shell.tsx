@@ -18,22 +18,25 @@ export function AppShell({
         <Sidebar role={role} name={name} unread={unread} />
       </div>
       <div className="flex min-h-screen flex-1 flex-col md:pl-72">
-        <header className="sticky top-0 z-30 border-b border-white/50 bg-white/70 px-4 py-4 backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-30 border-b border-white/60 bg-white/65 px-4 py-3.5 backdrop-blur-xl md:px-8">
           <div className="flex items-center justify-between gap-3">
-            <div className="animate-rise">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-teal-700">
-                Riyaz Portal
-              </p>
-              <h2 className="mt-0.5 text-xl font-semibold text-slate-900 md:text-2xl">
-                {role === "admin" ? "Head Command Center" : "Ordering Desk"}
+            <div className="animate-rise min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="hidden h-2 w-2 rounded-full bg-teal-500 sm:inline-block" />
+                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">
+                  Riyaz · {role === "admin" ? "Head" : "Distributor"}
+                </p>
+              </div>
+              <h2 className="mt-0.5 truncate text-lg font-semibold text-slate-900 md:text-xl">
+                {role === "admin" ? "Command Center" : "Ordering Desk"}
               </h2>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="hidden rounded-full border border-teal-100 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 sm:inline">
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="hidden max-w-[10rem] truncate rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-50 to-white px-3 py-1.5 text-xs font-medium text-teal-900 sm:inline">
                 {name}
               </span>
               {unread > 0 ? (
-                <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-900 shadow-sm shadow-amber-500/30">
+                <span className="rounded-2xl bg-gradient-to-r from-amber-400 to-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900">
                   {unread} new
                 </span>
               ) : null}

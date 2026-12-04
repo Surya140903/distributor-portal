@@ -12,7 +12,7 @@ export default async function DistributorNotificationsPage() {
           Order updates, low stock alerts, and restock news.
         </p>
       </div>
-      <NotificationsList notifications={listNotifications(user.id)} />
+      <NotificationsList notifications={await listNotifications(user.id)} />
     </div>
   );
 }

@@ -10,7 +10,7 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser("HEAD");
-  const unread = countUnread(user.id);
+  const unread = await countUnread(user.id);
 
   return (
     <AppShell role="admin" name={user.full_name} unread={unread}>

@@ -1,4 +1,4 @@
-import { getDb } from "@/lib/db";
+import { queryAll, queryOne } from "@/lib/db";
 import {
   mapCategory,
   mapOrder,
@@ -16,10 +16,11 @@ import type {
   User,
 } from "@/lib/types";
 
-export function findUserByLogin(loginName: string) {
-  const row = getDb()
-    .prepare(`SELECT * FROM users WHERE login_name = ? COLLATE NOCASE`)
-    .get(loginName) as Record<string, unknown> | undefined;
+export async function findUserByLogin(loginName: string) {
+  const row = await queryOne(
+    `SELECT * FROM users WHERE login_name = ? COLLATE NOCASE`,
+    [loginName]
+  );
   if (!row) return null;
   return {
     ...mapUser(row),
@@ -27,72 +28,57 @@ export function findUserByLogin(loginName: string) {
   };
 }
 
-export function findUserById(id: string): User | null {
-  const row = getDb()
-    .prepare(`SELECT * FROM users WHERE id = ?`)
-    .get(id) as Record<string, unknown> | undefined;
+export async function findUserById(id: string): Promise<User | null> {
+  const row = await queryOne(`SELECT * FROM users WHERE id = ?`, [id]);
   return row ? mapUser(row) : null;
 }
 
-export function listDistributors(): User[] {
-  const rows = getDb()
-    .prepare(
-      `SELECT * FROM users WHERE role = 'DISTRIBUTOR' ORDER BY created_at DESC`
-    )
-    .all() as Record<string, unknown>[];
+export async function listDistributors(): Promise<User[]> {
+  const rows = await queryAll(
+    `SELECT * FROM users WHERE role = 'DISTRIBUTOR' ORDER BY created_at DESC`
+  );
   return rows.map(mapUser);
 }
 
-export function listCategories(): Category[] {
-  return (
-    getDb().prepare(`SELECT * FROM categories ORDER BY name`).all() as Record<
-      string,
-      unknown
-    >[]
-  ).map(mapCategory);
+export async function listCategories(): Promise<Category[]> {
+  const rows = await queryAll(`SELECT * FROM categories ORDER BY name`);
+  return rows.map(mapCategory);
 }
 
-export function listProducts(opts?: {
+export async function listProducts(opts?: {
   activeOnly?: boolean;
-}): Product[] {
-  const db = getDb();
-  const rows = (
-    opts?.activeOnly
-      ? db
-          .prepare(
-            `SELECT * FROM products WHERE is_active = 1 ORDER BY name`
-          )
-          .all()
-      : db
-          .prepare(`SELECT * FROM products ORDER BY created_at DESC`)
-          .all()
-  ) as Record<string, unknown>[];
+}): Promise<Product[]> {
+  const rows = opts?.activeOnly
+    ? await queryAll(
+        `SELECT * FROM products WHERE is_active = 1 ORDER BY name`
+      )
+    : await queryAll(`SELECT * FROM products ORDER BY created_at DESC`);
 
-  const cats = Object.fromEntries(listCategories().map((c) => [c.id, c]));
+  const cats = Object.fromEntries(
+    (await listCategories()).map((c) => [c.id, c])
+  );
   return rows.map((r) =>
     mapProduct(r, r.category_id ? cats[String(r.category_id)] : null)
   );
 }
 
-export function getProduct(id: string): Product | null {
-  const row = getDb()
-    .prepare(`SELECT * FROM products WHERE id = ?`)
-    .get(id) as Record<string, unknown> | undefined;
+export async function getProduct(id: string): Promise<Product | null> {
+  const row = await queryOne(`SELECT * FROM products WHERE id = ?`, [id]);
   if (!row) return null;
   const cat = row.category_id
-    ? listCategories().find((c) => c.id === row.category_id) || null
+    ? (await listCategories()).find((c) => c.id === row.category_id) || null
     : null;
   return mapProduct(row, cat);
 }
 
-function attachOrderExtras(row: Record<string, unknown>): Order {
+async function attachOrderExtras(row: Record<string, unknown>): Promise<Order> {
   const items = (
-    getDb()
-      .prepare(`SELECT * FROM order_items WHERE order_id = ?`)
-      .all(String(row.id)) as Record<string, unknown>[]
+    await queryAll(`SELECT * FROM order_items WHERE order_id = ?`, [
+      String(row.id),
+    ])
   ).map(mapOrderItem);
 
-  const user = findUserById(String(row.distributor_id));
+  const user = await findUserById(String(row.distributor_id));
   return mapOrder(row, {
     order_items: items,
     users: user,
@@ -100,11 +86,10 @@ function attachOrderExtras(row: Record<string, unknown>): Order {
   });
 }
 
-export function listOrders(filters?: {
+export async function listOrders(filters?: {
   status?: string;
   distributorId?: string;
-}): Order[] {
-  const db = getDb();
+}): Promise<Order[]> {
   let sql = `SELECT * FROM orders WHERE 1=1`;
   const params: string[] = [];
   if (filters?.status) {
@@ -116,100 +101,90 @@ export function listOrders(filters?: {
     params.push(filters.distributorId);
   }
   sql += ` ORDER BY created_at DESC`;
-  const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
-  return rows.map(attachOrderExtras);
+  const rows = await queryAll(sql, params);
+  return Promise.all(rows.map(attachOrderExtras));
 }
 
-export function getOrder(id: string, distributorId?: string): Order | null {
-  const row = (
-    distributorId
-      ? getDb()
-          .prepare(
-            `SELECT * FROM orders WHERE id = ? AND distributor_id = ?`
-          )
-          .get(id, distributorId)
-      : getDb().prepare(`SELECT * FROM orders WHERE id = ?`).get(id)
-  ) as Record<string, unknown> | undefined;
+export async function getOrder(
+  id: string,
+  distributorId?: string
+): Promise<Order | null> {
+  const row = distributorId
+    ? await queryOne(
+        `SELECT * FROM orders WHERE id = ? AND distributor_id = ?`,
+        [id, distributorId]
+      )
+    : await queryOne(`SELECT * FROM orders WHERE id = ?`, [id]);
   return row ? attachOrderExtras(row) : null;
 }
 
-export function listStockRequests(opts?: {
+export async function listStockRequests(opts?: {
   distributorId?: string;
-}): StockRequest[] {
-  const db = getDb();
-  const rows = (
-    opts?.distributorId
-      ? db
-          .prepare(
-            `SELECT * FROM stock_requests WHERE distributor_id = ? ORDER BY created_at DESC`
-          )
-          .all(opts.distributorId)
-      : db
-          .prepare(`SELECT * FROM stock_requests ORDER BY created_at DESC`)
-          .all()
-  ) as Record<string, unknown>[];
-
-  return rows.map((r) => {
-    const user = findUserById(String(r.distributor_id));
-    const product = getProduct(String(r.product_id));
-    return mapStockRequest(r, {
-      users: user,
-      profiles: user,
-      products: product,
-    });
-  });
-}
-
-export function countActiveProducts() {
-  return (
-    getDb()
-      .prepare(`SELECT COUNT(*) AS c FROM products WHERE is_active = 1`)
-      .get() as { c: number }
-  ).c;
-}
-
-export function countDistributors() {
-  return (
-    getDb()
-      .prepare(
-        `SELECT COUNT(*) AS c FROM users WHERE role = 'DISTRIBUTOR'`
+}): Promise<StockRequest[]> {
+  const rows = opts?.distributorId
+    ? await queryAll(
+        `SELECT * FROM stock_requests WHERE distributor_id = ? ORDER BY created_at DESC`,
+        [opts.distributorId]
       )
-      .get() as { c: number }
-  ).c;
+    : await queryAll(
+        `SELECT * FROM stock_requests ORDER BY created_at DESC`
+      );
+
+  return Promise.all(
+    rows.map(async (r) => {
+      const user = await findUserById(String(r.distributor_id));
+      const product = await getProduct(String(r.product_id));
+      return mapStockRequest(r, {
+        users: user,
+        profiles: user,
+        products: product,
+      });
+    })
+  );
 }
 
-export function countOrdersByStatus(status: OrderStatus) {
-  return (
-    getDb()
-      .prepare(`SELECT COUNT(*) AS c FROM orders WHERE status = ?`)
-      .get(status) as { c: number }
-  ).c;
+export async function countActiveProducts() {
+  const row = await queryOne(
+    `SELECT COUNT(*) AS c FROM products WHERE is_active = 1`
+  );
+  return Number(row?.c ?? 0);
 }
 
-export function countOpenStockRequests() {
-  return (
-    getDb()
-      .prepare(
-        `SELECT COUNT(*) AS c FROM stock_requests WHERE status = 'open'`
-      )
-      .get() as { c: number }
-  ).c;
+export async function countDistributors() {
+  const row = await queryOne(
+    `SELECT COUNT(*) AS c FROM users WHERE role = 'DISTRIBUTOR'`
+  );
+  return Number(row?.c ?? 0);
 }
 
-export function distributorOrderTotals(ids: string[]) {
+export async function countOrdersByStatus(status: OrderStatus) {
+  const row = await queryOne(
+    `SELECT COUNT(*) AS c FROM orders WHERE status = ?`,
+    [status]
+  );
+  return Number(row?.c ?? 0);
+}
+
+export async function countOpenStockRequests() {
+  const row = await queryOne(
+    `SELECT COUNT(*) AS c FROM stock_requests WHERE status = 'open'`
+  );
+  return Number(row?.c ?? 0);
+}
+
+export async function distributorOrderTotals(ids: string[]) {
   const totals: Record<string, number> = {};
   if (!ids.length) return totals;
   const placeholders = ids.map(() => "?").join(",");
-  const rows = getDb()
-    .prepare(
-      `SELECT distributor_id, total_amount FROM orders
-       WHERE distributor_id IN (${placeholders})
-         AND status NOT IN ('rejected','cancelled')`
-    )
-    .all(...ids) as { distributor_id: string; total_amount: number }[];
+  const rows = await queryAll(
+    `SELECT distributor_id, total_amount FROM orders
+     WHERE distributor_id IN (${placeholders})
+       AND status NOT IN ('rejected','cancelled')`,
+    ids
+  );
   for (const row of rows) {
-    totals[row.distributor_id] =
-      (totals[row.distributor_id] || 0) + Number(row.total_amount);
+    const id = String(row.distributor_id);
+    totals[id] = (totals[id] || 0) + Number(row.total_amount);
   }
   return totals;
 }

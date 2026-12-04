@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { getDb, boolToInt } from "@/lib/db";
+import { boolToInt, execute } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { findUserById, findUserByLogin } from "@/lib/db/queries";
 import { hashPassword } from "@/lib/password";
@@ -23,19 +23,17 @@ export async function createDistributor(formData: FormData) {
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters." };
   }
-  if (findUserByLogin(loginName)) {
+  if (await findUserByLogin(loginName)) {
     return { error: "Login name already exists." };
   }
 
   const stamp = nowIso();
-  getDb()
-    .prepare(
-      `INSERT INTO users (
-        id, login_name, password_hash, phone_number, full_name,
-        company_name, address, is_active, created_at, updated_at, role
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR')`
-    )
-    .run(
+  await execute(
+    `INSERT INTO users (
+      id, login_name, password_hash, phone_number, full_name,
+      company_name, address, is_active, created_at, updated_at, role
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR')`,
+    [
       newId(),
       loginName,
       await hashPassword(password),
@@ -44,8 +42,9 @@ export async function createDistributor(formData: FormData) {
       companyName,
       address,
       stamp,
-      stamp
-    );
+      stamp,
+    ]
+  );
 
   revalidatePath("/admin/distributors");
   revalidatePath("/admin");
@@ -64,28 +63,26 @@ export async function updateDistributor(formData: FormData) {
 
   if (!id || !fullName) return { error: "Distributor id and name are required." };
 
-  const existing = findUserById(id);
+  const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
     return { error: "Distributor not found." };
   }
 
-  // Never allow role changes via this form
-  getDb()
-    .prepare(
-      `UPDATE users SET
-        full_name = ?, phone_number = ?, company_name = ?, address = ?,
-        is_active = ?, updated_at = ?
-       WHERE id = ? AND role = 'DISTRIBUTOR'`
-    )
-    .run(
+  await execute(
+    `UPDATE users SET
+      full_name = ?, phone_number = ?, company_name = ?, address = ?,
+      is_active = ?, updated_at = ?
+     WHERE id = ? AND role = 'DISTRIBUTOR'`,
+    [
       fullName,
       phone,
       companyName,
       address,
       boolToInt(isActive),
       nowIso(),
-      id
-    );
+      id,
+    ]
+  );
 
   revalidatePath("/admin/distributors");
   return { success: true };
@@ -93,16 +90,15 @@ export async function updateDistributor(formData: FormData) {
 
 export async function toggleDistributorActive(id: string, isActive: boolean) {
   await requireUser("HEAD");
-  const existing = findUserById(id);
+  const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
     return { error: "Distributor not found." };
   }
 
-  getDb()
-    .prepare(
-      `UPDATE users SET is_active = ?, updated_at = ? WHERE id = ? AND role = 'DISTRIBUTOR'`
-    )
-    .run(boolToInt(isActive), nowIso(), id);
+  await execute(
+    `UPDATE users SET is_active = ?, updated_at = ? WHERE id = ? AND role = 'DISTRIBUTOR'`,
+    [boolToInt(isActive), nowIso(), id]
+  );
 
   revalidatePath("/admin/distributors");
   return { success: true };

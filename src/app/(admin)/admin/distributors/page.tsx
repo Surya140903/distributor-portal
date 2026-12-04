@@ -13,8 +13,8 @@ import { formatINR } from "@/lib/utils";
 
 export default async function DistributorsPage() {
   await requireUser("HEAD");
-  const distributors = listDistributors();
-  const totals = distributorOrderTotals(distributors.map((d) => d.id));
+  const distributors = await listDistributors();
+  const totals = await distributorOrderTotals(distributors.map((d) => d.id));
 
   return (
     <div className="space-y-8">

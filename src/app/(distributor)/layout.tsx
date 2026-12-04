@@ -11,7 +11,7 @@ export default async function DistributorLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser("DISTRIBUTOR");
-  const unread = countUnread(user.id);
+  const unread = await countUnread(user.id);
 
   return (
     <CartProvider>

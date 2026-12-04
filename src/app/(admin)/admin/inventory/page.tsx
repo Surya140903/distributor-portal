@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ProductImage } from "@/components/shared/product-image";
+import { PageHero } from "@/components/shared/page-hero";
 import { RestockForm } from "@/components/admin/restock-form";
 import { CategoryForm } from "@/components/admin/category-form";
 import { InventoryClient } from "@/components/admin/inventory-client";
@@ -10,19 +11,15 @@ import { formatINR } from "@/lib/utils";
 
 export default async function InventoryPage() {
   await requireUser("HEAD");
-  const products = listProducts();
-  const categories = listCategories();
+  const products = await listProducts();
+  const categories = await listCategories();
 
   return (
     <div className="space-y-8">
-      <div className="animate-rise">
-        <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
-          Inventory
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Add products, upload images, and restock. Stock changes are logged.
-        </p>
-      </div>
+      <PageHero
+        title="Inventory"
+        subtitle="Add products, upload images, and restock. Every stock change is logged."
+      />
 
       <Card>
         <h2 className="mb-3 text-lg font-semibold">Categories</h2>
@@ -42,11 +39,11 @@ export default async function InventoryPage() {
         {products.map((product) => {
           const low = product.stock_qty <= product.low_stock_threshold;
           return (
-            <Card key={product.id} className="product-card space-y-3">
+            <Card key={product.id} className="product-card space-y-3 overflow-hidden p-3">
               <ProductImage
                 path={product.image_path}
                 alt={product.name}
-                className="h-36 w-full"
+                className="h-44 w-full"
               />
               <div className="flex items-start justify-between gap-2">
                 <div>

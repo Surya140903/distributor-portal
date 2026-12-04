@@ -9,7 +9,7 @@ import {
 
 export async function markNotificationRead(id: string) {
   const user = await requireUser();
-  markOne(id, user.id);
+  await markOne(id, user.id);
   revalidatePath("/admin/notifications");
   revalidatePath("/distributor/notifications");
   revalidatePath("/admin");
@@ -19,7 +19,7 @@ export async function markNotificationRead(id: string) {
 
 export async function markAllNotificationsRead() {
   const user = await requireUser();
-  markAll(user.id);
+  await markAll(user.id);
   revalidatePath("/admin/notifications");
   revalidatePath("/distributor/notifications");
   return { success: true };

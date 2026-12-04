@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { ProductImage } from "@/components/shared/product-image";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -35,16 +36,20 @@ export function CatalogClient({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search products..."
-        />
+      <div className="glass-panel animate-rise grid gap-3 rounded-[1.5rem] p-3 md:grid-cols-[1fr_220px]">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search products, SKU..."
+            className="rounded-xl border-slate-200/80 bg-white/90 py-2.5 pl-10"
+          />
+        </div>
         <select
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2.5 text-sm"
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -56,14 +61,14 @@ export function CatalogClient({
       </div>
 
       {message ? (
-        <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+        <p className="animate-pop rounded-2xl border border-teal-100 bg-teal-50 px-4 py-3 text-sm text-teal-900">
           {message}
         </p>
       ) : null}
 
       {requestFor ? (
-        <Card>
-          <h3 className="mb-2 font-semibold">
+        <Card className="animate-pop border-teal-200 bg-gradient-to-br from-white to-teal-50/50">
+          <h3 className="mb-2 text-lg font-semibold">
             Request stock: {requestFor.name}
           </h3>
           <p className="mb-3 text-sm text-slate-600">
@@ -95,19 +100,20 @@ export function CatalogClient({
             <Card
               key={product.id}
               className={cn(
-                "product-card flex flex-col gap-3 overflow-hidden p-3",
+                "product-card flex flex-col gap-0 overflow-hidden p-0",
                 index % 3 === 1 && "animate-rise-delay-1",
-                index % 3 === 2 && "animate-rise-delay-2"
+                index % 3 === 2 && "animate-rise-delay-2",
+                index % 3 === 0 && "animate-rise"
               )}
             >
               <ProductImage
                 path={product.image_path}
                 alt={product.name}
-                className="h-40 w-full"
+                className="h-48 w-full rounded-none rounded-t-[1.35rem]"
               />
-              <div className="space-y-3 px-1 pb-1">
+              <div className="flex flex-1 flex-col gap-3 p-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-900">
+                  <h3 className="text-xl font-semibold text-slate-900">
                     {product.name}
                   </h3>
                   <p className="text-xs tracking-wide text-slate-500">
@@ -117,8 +123,8 @@ export function CatalogClient({
                 <p className="line-clamp-2 flex-1 text-sm text-slate-600">
                   {product.description || "No description"}
                 </p>
-                <div className="flex items-center justify-between">
-                  <span className="text-xl font-semibold text-teal-800">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-2xl font-semibold text-teal-800">
                     {formatINR(product.price)}
                   </span>
                   <Badge
@@ -133,7 +139,7 @@ export function CatalogClient({
                     {product.stock_qty} in stock
                   </Badge>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <Button
                     type="button"
                     disabled={product.stock_qty <= 0}
@@ -168,6 +174,15 @@ export function CatalogClient({
           );
         })}
       </div>
+
+      {filtered.length === 0 ? (
+        <Card className="border-dashed bg-white/60 py-12 text-center">
+          <p className="text-lg font-semibold text-slate-800">No matches</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Try another search or category.
+          </p>
+        </Card>
+      ) : null}
     </div>
   );
 }

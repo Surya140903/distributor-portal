@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/utils";
 
 export default async function DistributorStockRequestsPage() {
   const user = await requireUser("DISTRIBUTOR");
-  const requests = listStockRequests({ distributorId: user.id });
+  const requests = await listStockRequests({ distributorId: user.id });
 
   return (
     <div className="space-y-6">

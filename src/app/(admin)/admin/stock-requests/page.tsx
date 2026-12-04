@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/utils";
 
 export default async function AdminStockRequestsPage() {
   await requireUser("HEAD");
-  const requests = listStockRequests();
+  const requests = await listStockRequests();
 
   return (
     <div className="space-y-6">

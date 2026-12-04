@@ -1,10 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import fs from "fs";
-import path from "path";
 import { requireUser } from "@/lib/auth";
-import { getDb, boolToInt } from "@/lib/db";
+import { boolToInt, execute } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { adjustProductStock } from "@/lib/db/inventory";
 import { getProduct } from "@/lib/db/queries";
@@ -16,30 +14,30 @@ export async function upsertCategory(formData: FormData) {
   const description = String(formData.get("description") || "").trim() || null;
   if (!name) return { error: "Category name is required." };
 
-  const db = getDb();
   if (id) {
-    db.prepare(
-      `UPDATE categories SET name = ?, description = ? WHERE id = ?`
-    ).run(name, description, id);
+    await execute(
+      `UPDATE categories SET name = ?, description = ? WHERE id = ?`,
+      [name, description, id]
+    );
   } else {
-    db.prepare(
-      `INSERT INTO categories (id, name, description, created_at) VALUES (?, ?, ?, ?)`
-    ).run(newId(), name, description, nowIso());
+    await execute(
+      `INSERT INTO categories (id, name, description, created_at) VALUES (?, ?, ?, ?)`,
+      [newId(), name, description, nowIso()]
+    );
   }
 
   revalidatePath("/admin/inventory");
   return { success: true };
 }
 
-async function saveImage(file: File | null, sku: string) {
+async function saveImage(file: File | null) {
   if (!file || file.size <= 0) return null;
-  const ext = file.name.split(".").pop() || "jpg";
-  const filename = `${Date.now()}-${sku.replace(/\s+/g, "-")}.${ext}`;
-  const dir = path.join(process.cwd(), "public", "uploads", "products");
-  fs.mkdirSync(dir, { recursive: true });
+  if (file.size > 900_000) {
+    throw new Error("Image too large (max 900KB for free hosting)");
+  }
   const buffer = Buffer.from(await file.arrayBuffer());
-  fs.writeFileSync(path.join(dir, filename), buffer);
-  return `/uploads/products/${filename}`;
+  const mime = file.type || "image/jpeg";
+  return `data:${mime};base64,${buffer.toString("base64")}`;
 }
 
 export async function upsertProduct(formData: FormData) {
@@ -67,41 +65,43 @@ export async function upsertProduct(formData: FormData) {
 
   let imagePath = existingImage;
   try {
-    const uploaded = await saveImage(imageFile, sku);
+    const uploaded = await saveImage(imageFile);
     if (uploaded) imagePath = uploaded;
-  } catch {
-    return { error: "Failed to save product image." };
+  } catch (e) {
+    return {
+      error: e instanceof Error ? e.message : "Failed to save product image.",
+    };
   }
 
-  const db = getDb();
   const stamp = nowIso();
 
   try {
     if (id) {
-      const current = getProduct(id);
+      const current = await getProduct(id);
       if (!current) return { error: "Product not found." };
 
-      db.prepare(
+      await execute(
         `UPDATE products SET
           name = ?, description = ?, sku = ?, category_id = ?, price = ?,
           low_stock_threshold = ?, is_active = ?, image_path = ?, updated_at = ?
-         WHERE id = ?`
-      ).run(
-        name,
-        description,
-        sku,
-        categoryId,
-        price,
-        lowStockThreshold,
-        boolToInt(isActive),
-        imagePath,
-        stamp,
-        id
+         WHERE id = ?`,
+        [
+          name,
+          description,
+          sku,
+          categoryId,
+          price,
+          lowStockThreshold,
+          boolToInt(isActive),
+          imagePath,
+          stamp,
+          id,
+        ]
       );
 
       if (current.stock_qty !== stockQty) {
         const delta = stockQty - current.stock_qty;
-        adjustProductStock(
+        await adjustProductStock(
           id,
           delta,
           delta > 0 ? "restock" : "admin_adjust",
@@ -111,27 +111,34 @@ export async function upsertProduct(formData: FormData) {
       }
     } else {
       const productId = newId();
-      db.prepare(
+      await execute(
         `INSERT INTO products (
           id, name, description, sku, category_id, price, stock_qty,
           low_stock_threshold, image_path, is_active, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
-      ).run(
-        productId,
-        name,
-        description,
-        sku,
-        categoryId,
-        price,
-        lowStockThreshold,
-        imagePath,
-        boolToInt(isActive),
-        stamp,
-        stamp
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+        [
+          productId,
+          name,
+          description,
+          sku,
+          categoryId,
+          price,
+          lowStockThreshold,
+          imagePath,
+          boolToInt(isActive),
+          stamp,
+          stamp,
+        ]
       );
 
       if (stockQty > 0) {
-        adjustProductStock(productId, stockQty, "initial", user.id, "Initial stock");
+        await adjustProductStock(
+          productId,
+          stockQty,
+          "initial",
+          user.id,
+          "Initial stock"
+        );
       }
     }
   } catch (e) {
@@ -157,7 +164,7 @@ export async function restockProduct(formData: FormData) {
   }
 
   try {
-    adjustProductStock(productId, quantity, "restock", user.id, note);
+    await adjustProductStock(productId, quantity, "restock", user.id, note);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Restock failed." };
   }
@@ -171,9 +178,10 @@ export async function restockProduct(formData: FormData) {
 
 export async function toggleProductActive(productId: string, isActive: boolean) {
   await requireUser("HEAD");
-  getDb()
-    .prepare(`UPDATE products SET is_active = ?, updated_at = ? WHERE id = ?`)
-    .run(boolToInt(isActive), nowIso(), productId);
+  await execute(
+    `UPDATE products SET is_active = ?, updated_at = ? WHERE id = ?`,
+    [boolToInt(isActive), nowIso(), productId]
+  );
   revalidatePath("/admin/inventory");
   revalidatePath("/distributor/catalog");
   return { success: true };

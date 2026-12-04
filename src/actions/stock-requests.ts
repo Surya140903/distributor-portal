@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { execute } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { notifyHeads } from "@/lib/db/notifications";
 import { getProduct } from "@/lib/db/queries";
@@ -18,28 +18,27 @@ export async function createStockRequest(formData: FormData) {
     return { error: "Enter a valid requested quantity." };
   }
 
-  const product = getProduct(productId);
+  const product = await getProduct(productId);
   if (!product || !product.is_active) return { error: "Product not found." };
 
   const id = newId();
-  getDb()
-    .prepare(
-      `INSERT INTO stock_requests (
-        id, distributor_id, product_id, requested_qty, available_qty_at_request,
-        message, status, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`
-    )
-    .run(
+  await execute(
+    `INSERT INTO stock_requests (
+      id, distributor_id, product_id, requested_qty, available_qty_at_request,
+      message, status, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`,
+    [
       id,
       user.id,
       productId,
       requestedQty,
       product.stock_qty,
       message,
-      nowIso()
-    );
+      nowIso(),
+    ]
+  );
 
-  notifyHeads(
+  await notifyHeads(
     "stock_request",
     `Stock request from ${user.full_name}`,
     `${user.full_name} requested ${requestedQty} units of ${product.name} (available: ${product.stock_qty}).`,
@@ -62,11 +61,10 @@ export async function createStockRequest(formData: FormData) {
 
 export async function closeStockRequest(id: string) {
   await requireUser("HEAD");
-  getDb()
-    .prepare(
-      `UPDATE stock_requests SET status = 'closed', closed_at = ? WHERE id = ?`
-    )
-    .run(nowIso(), id);
+  await execute(
+    `UPDATE stock_requests SET status = 'closed', closed_at = ? WHERE id = ?`,
+    [nowIso(), id]
+  );
   revalidatePath("/admin/stock-requests");
   return { success: true };
 }

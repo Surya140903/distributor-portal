@@ -14,7 +14,7 @@ export default async function AdminOrderDetailPage({
 }) {
   await requireUser("HEAD");
   const { id } = await params;
-  const order = getOrder(id);
+  const order = await getOrder(id);
   if (!order) notFound();
 
   return (

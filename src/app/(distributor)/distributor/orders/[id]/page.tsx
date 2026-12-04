@@ -16,7 +16,7 @@ export default async function DistributorOrderDetailPage({
 }) {
   const user = await requireUser("DISTRIBUTOR");
   const { id } = await params;
-  const order = getOrder(id, user.id);
+  const order = await getOrder(id, user.id);
   if (!order) notFound();
 
   const activeIdx = STEPS.indexOf(order.status as (typeof STEPS)[number]);

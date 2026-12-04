@@ -4,7 +4,7 @@ import { listNotifications } from "@/lib/db/notifications";
 
 export default async function AdminNotificationsPage() {
   const user = await requireUser("HEAD");
-  const notifications = listNotifications(user.id);
+  const notifications = await listNotifications(user.id);
 
   return (
     <div className="space-y-6">

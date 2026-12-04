@@ -19,7 +19,7 @@ export default async function AdminOrdersPage({
   await requireUser("HEAD");
   const params = await searchParams;
 
-  let filtered = listOrders({
+  let filtered = await listOrders({
     status: params.status,
     distributorId: params.distributor,
   });
@@ -38,7 +38,7 @@ export default async function AdminOrdersPage({
     );
   }
 
-  const distributors = listDistributors();
+  const distributors = await listDistributors();
   const statuses: OrderStatus[] = [
     "pending",
     "accepted",
