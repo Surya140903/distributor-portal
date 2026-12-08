@@ -39,7 +39,19 @@ export async function signIn(formData: FormData) {
     role: user.role,
   });
 
-  redirect(user.role === "HEAD" ? "/admin" : "/distributor/catalog");
+  const next = String(formData.get("next") || "").trim();
+  const safeNext =
+    next.startsWith("/") &&
+    !next.startsWith("//") &&
+    ((user.role === "HEAD" && next.startsWith("/admin")) ||
+      (user.role === "DISTRIBUTOR" && next.startsWith("/distributor")))
+      ? next
+      : null;
+
+  redirect(
+    safeNext ||
+      (user.role === "HEAD" ? "/admin" : "/distributor")
+  );
 }
 
 export async function signOut() {

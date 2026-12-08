@@ -1,16 +1,20 @@
 import { queryAll, queryOne } from "@/lib/db";
 import {
   mapCategory,
+  mapInventoryTransaction,
   mapOrder,
   mapOrderItem,
+  mapPriceChange,
   mapProduct,
   mapStockRequest,
   mapUser,
 } from "@/lib/db/mappers";
 import type {
   Category,
+  InventoryTransaction,
   Order,
   OrderStatus,
+  PriceChange,
   Product,
   StockRequest,
   User,
@@ -187,4 +191,153 @@ export async function distributorOrderTotals(ids: string[]) {
     totals[id] = (totals[id] || 0) + Number(row.total_amount);
   }
   return totals;
+}
+
+export async function sumOrderValue(filters?: {
+  status?: OrderStatus;
+  distributorId?: string;
+  excludeTerminal?: boolean;
+}) {
+  let sql = `SELECT COALESCE(SUM(total_amount), 0) AS total FROM orders WHERE 1=1`;
+  const params: string[] = [];
+  if (filters?.status) {
+    sql += ` AND status = ?`;
+    params.push(filters.status);
+  }
+  if (filters?.distributorId) {
+    sql += ` AND distributor_id = ?`;
+    params.push(filters.distributorId);
+  }
+  if (filters?.excludeTerminal) {
+    sql += ` AND status NOT IN ('rejected','cancelled')`;
+  }
+  const row = await queryOne(sql, params);
+  return Number(row?.total ?? 0);
+}
+
+export async function countOrders(filters?: {
+  distributorId?: string;
+  statuses?: OrderStatus[];
+}) {
+  let sql = `SELECT COUNT(*) AS c FROM orders WHERE 1=1`;
+  const params: string[] = [];
+  if (filters?.distributorId) {
+    sql += ` AND distributor_id = ?`;
+    params.push(filters.distributorId);
+  }
+  if (filters?.statuses?.length) {
+    sql += ` AND status IN (${filters.statuses.map(() => "?").join(",")})`;
+    params.push(...filters.statuses);
+  }
+  const row = await queryOne(sql, params);
+  return Number(row?.c ?? 0);
+}
+
+export async function listInventoryTransactions(
+  limit = 25
+): Promise<InventoryTransaction[]> {
+  const rows = await queryAll(
+    `SELECT t.*, p.name AS product_name, p.sku AS product_sku
+     FROM inventory_transactions t
+     LEFT JOIN products p ON p.id = t.product_id
+     ORDER BY t.created_at DESC
+     LIMIT ?`,
+    [limit]
+  );
+  return rows.map((r) =>
+    mapInventoryTransaction(r, {
+      name: String(r.product_name || "Product"),
+      sku: String(r.product_sku || "—"),
+    })
+  );
+}
+
+export async function getAdminDashboardStats() {
+  const [
+    productCount,
+    distributorCount,
+    pendingCount,
+    openRequests,
+    acceptedCount,
+    dispatchedCount,
+    deliveredCount,
+    pendingValue,
+    fulfilledValue,
+    lowStockCount,
+  ] = await Promise.all([
+    countActiveProducts(),
+    countDistributors(),
+    countOrdersByStatus("pending"),
+    countOpenStockRequests(),
+    countOrdersByStatus("accepted"),
+    countOrdersByStatus("dispatched"),
+    countOrdersByStatus("delivered"),
+    sumOrderValue({ status: "pending" }),
+    sumOrderValue({ status: "delivered" }),
+    queryOne(
+      `SELECT COUNT(*) AS c FROM products
+       WHERE is_active = 1 AND stock_qty <= low_stock_threshold`
+    ).then((r) => Number(r?.c ?? 0)),
+  ]);
+
+  return {
+    productCount,
+    distributorCount,
+    pendingCount,
+    openRequests,
+    acceptedCount,
+    dispatchedCount,
+    deliveredCount,
+    pendingValue,
+    fulfilledValue,
+    lowStockCount,
+    inPipeline: acceptedCount + dispatchedCount,
+  };
+}
+
+export async function listPriceChanges(limit = 30): Promise<PriceChange[]> {
+  const rows = await queryAll(
+    `SELECT * FROM price_changes ORDER BY created_at DESC LIMIT ?`,
+    [limit]
+  );
+  return Promise.all(
+    rows.map(async (r) => {
+      const product = await getProduct(String(r.product_id));
+      return mapPriceChange(
+        r,
+        product ? { name: product.name, sku: product.sku } : null
+      );
+    })
+  );
+}
+
+export async function getDistributorDashboardStats(distributorId: string) {
+  const [
+    openOrders,
+    deliveredOrders,
+    openRequests,
+    lifetimeValue,
+    recentOrders,
+  ] = await Promise.all([
+    countOrders({
+      distributorId,
+      statuses: ["pending", "accepted", "dispatched"],
+    }),
+    countOrders({ distributorId, statuses: ["delivered"] }),
+    queryOne(
+      `SELECT COUNT(*) AS c FROM stock_requests
+       WHERE distributor_id = ? AND status = 'open'`,
+      [distributorId]
+    ).then((r) => Number(r?.c ?? 0)),
+    sumOrderValue({ distributorId, excludeTerminal: true }),
+    listOrders({ distributorId }).then((orders) => orders.slice(0, 5)),
+  ]);
+
+  return {
+    openOrders,
+    deliveredOrders,
+    openRequests,
+    lifetimeValue,
+    recentOrders,
+  };
 }

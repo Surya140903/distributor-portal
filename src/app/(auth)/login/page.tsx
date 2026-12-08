@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { LoginForm } from "@/components/shared/login-form";
 import { ensureSeeded } from "@/lib/db/seed";
 
@@ -10,6 +11,7 @@ export default async function LoginPage({
 }) {
   await ensureSeeded();
   const params = await searchParams;
+  const showDemo = process.env.NEXT_PUBLIC_HIDE_DEMO_CREDENTIALS !== "true";
 
   return (
     <div className="relative flex min-h-screen overflow-hidden">
@@ -29,8 +31,8 @@ export default async function LoginPage({
             <span className="brand-shimmer">ahead</span> of every order.
           </h1>
           <p className="mt-5 max-w-lg text-base text-teal-50/85 md:text-lg">
-            Head and distributors share one living portal — reserve inventory,
-            track fulfillment, and catch restocks the moment they land.
+            Riyaz distribution and dealers share one living portal — reserve
+            inventory, track fulfillment, and catch restocks the moment they land.
           </p>
 
           <div className="mt-10 grid max-w-lg gap-3 sm:grid-cols-3">
@@ -60,7 +62,7 @@ export default async function LoginPage({
           <div className="mb-5 text-center text-white lg:hidden">
             <p className="text-xs uppercase tracking-[0.35em] text-teal-200">Riyaz</p>
             <h2 className="brand-shimmer mt-2 text-4xl font-semibold">
-              Distributor Portal
+              Dealer Portal
             </h2>
           </div>
 
@@ -80,19 +82,28 @@ export default async function LoginPage({
               </p>
             ) : null}
             <div className="mt-6">
-              <LoginForm />
+              <Suspense
+                fallback={
+                  <div className="h-40 animate-pulse rounded-xl bg-slate-100" />
+                }
+              >
+                <LoginForm />
+              </Suspense>
             </div>
-            <div className="mt-5 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-amber-50/60 px-4 py-3 text-xs text-teal-950">
-              <p className="font-semibold">Demo accounts</p>
-              <p className="mt-1.5">
-                Head: <code className="rounded bg-white/80 px-1">head</code> /{" "}
-                <code className="rounded bg-white/80 px-1">Head@123</code>
-              </p>
-              <p className="mt-1">
-                Distributor: <code className="rounded bg-white/80 px-1">dist1</code>{" "}
-                / <code className="rounded bg-white/80 px-1">Dist@123</code>
-              </p>
-            </div>
+            {showDemo ? (
+              <div className="mt-5 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-amber-50/60 px-4 py-3 text-xs text-teal-950">
+                <p className="font-semibold">Demo accounts</p>
+                <p className="mt-1.5">
+                  Head: <code className="rounded bg-white/80 px-1">head</code> /{" "}
+                  <code className="rounded bg-white/80 px-1">Head@123</code>
+                </p>
+                <p className="mt-1">
+                  Dealer:{" "}
+                  <code className="rounded bg-white/80 px-1">dist1</code> /{" "}
+                  <code className="rounded bg-white/80 px-1">Dist@123</code>
+                </p>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

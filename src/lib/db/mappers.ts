@@ -1,8 +1,10 @@
 import type {
   Category,
+  InventoryTransaction,
   Notification,
   Order,
   OrderItem,
+  PriceChange,
   Product,
   StockRequest,
   User,
@@ -109,6 +111,42 @@ export function mapStockRequest(
   };
   if (extras?.users) req.profiles = extras.users;
   return req;
+}
+
+export function mapPriceChange(
+  row: Row,
+  product?: Pick<Product, "name" | "sku"> | null
+): PriceChange {
+  return {
+    id: String(row.id),
+    product_id: String(row.product_id),
+    old_price: Number(row.old_price),
+    new_price: Number(row.new_price),
+    change_type: row.change_type as PriceChange["change_type"],
+    frequency: (row.frequency as PriceChange["frequency"]) || null,
+    note: (row.note as string) || null,
+    actor_id: (row.actor_id as string) || null,
+    created_at: String(row.created_at),
+    products: product ?? null,
+  };
+}
+
+export function mapInventoryTransaction(
+  row: Row,
+  product?: Pick<Product, "name" | "sku"> | null
+): InventoryTransaction {
+  return {
+    id: String(row.id),
+    product_id: String(row.product_id),
+    delta: Number(row.delta),
+    reason: row.reason as InventoryTransaction["reason"],
+    order_id: (row.order_id as string) || null,
+    actor_id: (row.actor_id as string) || null,
+    note: (row.note as string) || null,
+    stock_after: Number(row.stock_after),
+    created_at: String(row.created_at),
+    products: product ?? null,
+  };
 }
 
 export function mapNotification(row: Row): Notification {

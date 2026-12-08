@@ -11,5 +11,5 @@ export default async function HomePage() {
   if (!session) redirect("/login");
 
   const user = await findUserById(session.userId);
-  redirect(user?.role === "HEAD" ? "/admin" : "/distributor/catalog");
+  redirect(user?.role === "HEAD" ? "/admin" : "/distributor");
 }

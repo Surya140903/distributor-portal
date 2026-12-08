@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { NotificationsList } from "@/components/shared/notifications-list";
+import { PageHero } from "@/components/shared/page-hero";
 import { listNotifications } from "@/lib/db/notifications";
 
 export default async function AdminNotificationsPage() {
@@ -8,13 +9,11 @@ export default async function AdminNotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold">Notifications</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          New orders, stock requests, and system alerts.
-        </p>
-      </div>
-      <NotificationsList notifications={notifications} />
+      <PageHero
+        title="Notifications"
+        subtitle="New orders, stock requests, and system alerts — tap through to act."
+      />
+      <NotificationsList notifications={notifications} role="HEAD" />
     </div>
   );
 }

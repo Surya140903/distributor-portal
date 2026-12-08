@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClipboardList } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,12 +17,29 @@ export default async function DistributorOrdersPage() {
       <PageHero
         title="My orders"
         subtitle="Track every order from pending through delivery."
+        action={
+          <Link
+            href="/distributor/catalog"
+            className="inline-flex items-center rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25"
+          >
+            New order
+          </Link>
+        }
       />
 
       {orders.length === 0 ? (
         <EmptyState
           title="No orders yet"
           description="Place your first order from the product catalog."
+          icon={ClipboardList}
+          action={
+            <Link
+              href="/distributor/catalog"
+              className="inline-flex rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white"
+            >
+              Browse catalog
+            </Link>
+          }
         />
       ) : (
         <div className="space-y-3">

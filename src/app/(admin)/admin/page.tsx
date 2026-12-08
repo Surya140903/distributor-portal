@@ -3,17 +3,16 @@ import {
   Boxes,
   ClipboardList,
   PackageSearch,
+  Truck,
   Users,
 } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHero } from "@/components/shared/page-hero";
+import { SectionHeader } from "@/components/shared/section-header";
 import {
-  countActiveProducts,
-  countDistributors,
-  countOpenStockRequests,
-  countOrdersByStatus,
+  getAdminDashboardStats,
   listOrders,
   listProducts,
 } from "@/lib/db/queries";
@@ -22,40 +21,38 @@ import { formatDateTime, formatINR } from "@/lib/utils";
 export default async function AdminDashboardPage() {
   await requireUser("HEAD");
 
-  const productCount = await countActiveProducts();
-  const distributorCount = await countDistributors();
-  const pendingCount = await countOrdersByStatus("pending");
-  const openRequests = await countOpenStockRequests();
+  const stats = await getAdminDashboardStats();
   const recentOrders = (await listOrders()).slice(0, 8);
+  const pendingOrders = (await listOrders({ status: "pending" })).slice(0, 6);
   const lowStockItems = (await listProducts({ activeOnly: true })).filter(
     (p) => p.stock_qty <= p.low_stock_threshold
   );
 
-  const stats = [
+  const primaryStats = [
     {
       label: "Active products",
-      value: productCount,
+      value: stats.productCount,
       href: "/admin/inventory",
       icon: Boxes,
       tone: "",
     },
     {
-      label: "Distributors",
-      value: distributorCount,
+      label: "Dealers",
+      value: stats.distributorCount,
       href: "/admin/distributors",
       icon: Users,
       tone: "stat-tile-ink",
     },
     {
       label: "Pending orders",
-      value: pendingCount,
+      value: stats.pendingCount,
       href: "/admin/orders?status=pending",
       icon: ClipboardList,
       tone: "stat-tile-amber",
     },
     {
-      label: "Open stock requests",
-      value: openRequests,
+      label: "Open stock asks",
+      value: stats.openRequests,
       href: "/admin/stock-requests",
       icon: PackageSearch,
       tone: "",
@@ -67,10 +64,20 @@ export default async function AdminDashboardPage() {
       <PageHero
         title="Dashboard"
         subtitle="Inventory health, distributor activity, and orders that need your eye — all in one place."
+        action={
+          stats.pendingCount > 0 ? (
+            <Link
+              href="/admin/orders?status=pending"
+              className="inline-flex items-center rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition hover:bg-amber-200"
+            >
+              {stats.pendingCount} pending · Review
+            </Link>
+          ) : null
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat, i) => {
+        {primaryStats.map((stat, i) => {
           const Icon = stat.icon;
           return (
             <Link key={stat.label} href={stat.href}>
@@ -102,17 +109,101 @@ export default async function AdminDashboardPage() {
         })}
       </div>
 
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="animate-rise">
+          <p className="text-sm text-slate-500">Pending order value</p>
+          <p className="mt-2 text-2xl font-semibold text-amber-800">
+            {formatINR(stats.pendingValue)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Awaiting accept or reject
+          </p>
+        </Card>
+        <Card className="animate-rise-delay-1">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm text-slate-500">In fulfillment</p>
+              <p className="mt-2 text-2xl font-semibold text-teal-950">
+                {stats.inPipeline}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Accepted + dispatched
+              </p>
+            </div>
+            <Truck className="h-5 w-5 text-teal-600" />
+          </div>
+        </Card>
+        <Card className="animate-rise-delay-2">
+          <p className="text-sm text-slate-500">Delivered value</p>
+          <p className="mt-2 text-2xl font-semibold text-emerald-800">
+            {formatINR(stats.fulfilledValue)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {stats.deliveredCount} completed orders
+          </p>
+        </Card>
+      </div>
+
+      {pendingOrders.length > 0 ? (
+        <Card className="animate-rise border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-white">
+          <SectionHeader
+            title="Action queue"
+            description="Pending orders ready for accept or reject"
+            action={
+              <Link
+                href="/admin/orders?status=pending"
+                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+              >
+                See all pending
+              </Link>
+            }
+          />
+          <div className="space-y-2.5">
+            {pendingOrders.map((order) => (
+              <Link
+                key={order.id}
+                href={`/admin/orders/${order.id}`}
+                className="list-row flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-white/90 px-3.5 py-3"
+              >
+                <div>
+                  <p className="font-medium text-slate-900">
+                    {order.order_number}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {order.users?.full_name || "Dealer"}
+                    {order.users?.phone_number
+                      ? ` · ${order.users.phone_number}`
+                      : ""}{" "}
+                    · {formatDateTime(order.created_at)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <p className="font-semibold text-slate-900">
+                    {formatINR(order.total_amount)}
+                  </p>
+                  <span className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">
+                    Review
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="animate-rise">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Recent orders</h2>
-            <Link
-              href="/admin/orders"
-              className="text-sm font-medium text-teal-700 hover:text-teal-900"
-            >
-              View all
-            </Link>
-          </div>
+          <SectionHeader
+            title="Recent orders"
+            action={
+              <Link
+                href="/admin/orders"
+                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+              >
+                View all
+              </Link>
+            }
+          />
           <div className="space-y-2.5">
             {recentOrders.length === 0 ? (
               <p className="text-sm text-slate-500">No orders yet.</p>
@@ -128,7 +219,7 @@ export default async function AdminDashboardPage() {
                       {order.order_number}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {order.users?.full_name || "Distributor"} ·{" "}
+                      {order.users?.full_name || "Dealer"} ·{" "}
                       {formatDateTime(order.created_at)}
                     </p>
                   </div>
@@ -145,15 +236,22 @@ export default async function AdminDashboardPage() {
         </Card>
 
         <Card className="animate-rise-delay-1">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Low stock alerts</h2>
-            <Link
-              href="/admin/inventory"
-              className="text-sm font-medium text-teal-700 hover:text-teal-900"
-            >
-              Manage
-            </Link>
-          </div>
+          <SectionHeader
+            title="Low stock alerts"
+            description={
+              stats.lowStockCount
+                ? `${stats.lowStockCount} product${stats.lowStockCount === 1 ? "" : "s"} below threshold`
+                : "All active products above threshold"
+            }
+            action={
+              <Link
+                href="/admin/inventory"
+                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+              >
+                Manage
+              </Link>
+            }
+          />
           <div className="space-y-2.5">
             {lowStockItems.length === 0 ? (
               <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 px-4 py-8 text-center">
@@ -164,9 +262,10 @@ export default async function AdminDashboardPage() {
               </div>
             ) : (
               lowStockItems.slice(0, 8).map((product) => (
-                <div
+                <Link
                   key={product.id}
-                  className="flex items-center justify-between rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50/40 px-3.5 py-3"
+                  href={`/admin/inventory?highlight=${product.id}`}
+                  className="list-row flex items-center justify-between rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50/40 px-3.5 py-3"
                 >
                   <div>
                     <p className="font-medium text-slate-900">{product.name}</p>
@@ -175,7 +274,7 @@ export default async function AdminDashboardPage() {
                   <p className="rounded-xl bg-amber-200/70 px-2.5 py-1 text-sm font-bold text-amber-950">
                     {product.stock_qty} left
                   </p>
-                </div>
+                </Link>
               ))
             )}
           </div>

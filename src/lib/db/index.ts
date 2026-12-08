@@ -11,9 +11,12 @@ import { SCHEMA_SQL } from "@/lib/db/schema";
 
 type Executor = Client | Transaction;
 
+/** Bump when SCHEMA_SQL gains additive tables/indexes so existing processes re-apply. */
+const SCHEMA_VERSION = 2;
+
 const globalForDb = globalThis as unknown as {
   __riyazLibsql?: Client;
-  __riyazSchemaReady?: boolean;
+  __riyazSchemaReady?: number;
 };
 
 const txStore = new AsyncLocalStorage<Transaction>();
@@ -42,7 +45,7 @@ function createDbClient(): Client {
 }
 
 async function ensureSchema(client: Client) {
-  if (globalForDb.__riyazSchemaReady) return;
+  if (globalForDb.__riyazSchemaReady === SCHEMA_VERSION) return;
 
   const statements = SCHEMA_SQL.split(";")
     .map((chunk) =>
@@ -59,7 +62,7 @@ async function ensureSchema(client: Client) {
     await client.execute(statement);
   }
 
-  globalForDb.__riyazSchemaReady = true;
+  globalForDb.__riyazSchemaReady = SCHEMA_VERSION;
 }
 
 export async function getDb(): Promise<Client> {

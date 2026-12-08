@@ -1,10 +1,13 @@
 import Link from "next/link";
+import { Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import {
   CreateDistributorForm,
   DistributorRow,
 } from "@/components/admin/distributor-forms";
 import { EmptyState } from "@/components/shared/empty-state";
+import { PageHero } from "@/components/shared/page-hero";
+import { Card } from "@/components/ui/card";
 import {
   distributorOrderTotals,
   listDistributors,
@@ -15,15 +18,28 @@ export default async function DistributorsPage() {
   await requireUser("HEAD");
   const distributors = await listDistributors();
   const totals = await distributorOrderTotals(distributors.map((d) => d.id));
+  const activeCount = distributors.filter((d) => d.is_active).length;
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-semibold text-slate-900">Distributors</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Create accounts, manage profiles, and review order totals. Role is
-          always DISTRIBUTOR — Head accounts cannot be created here.
-        </p>
+      <PageHero
+        title="Dealers"
+        subtitle="Create dealer accounts, manage profiles, and review order totals. Riyaz distributes; dealers place orders here."
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="stat-tile animate-rise">
+          <p className="text-sm text-slate-500">Total dealers</p>
+          <p className="mt-2 text-3xl font-semibold text-teal-950">
+            {distributors.length}
+          </p>
+        </Card>
+        <Card className="stat-tile stat-tile-ink animate-rise-delay-1">
+          <p className="text-sm text-slate-500">Active accounts</p>
+          <p className="mt-2 text-3xl font-semibold text-teal-950">
+            {activeCount}
+          </p>
+        </Card>
       </div>
 
       <CreateDistributorForm />
@@ -31,8 +47,9 @@ export default async function DistributorsPage() {
       <div className="space-y-4">
         {distributors.length === 0 ? (
           <EmptyState
-            title="No distributors yet"
-            description="Create the first distributor account above."
+            title="No dealers yet"
+            description="Create the first dealer account above."
+            icon={Users}
           />
         ) : (
           distributors.map((d) => (
@@ -41,13 +58,15 @@ export default async function DistributorsPage() {
               <div className="flex items-center justify-between px-2 text-sm text-slate-600">
                 <span>
                   Lifetime order value:{" "}
-                  <strong>{formatINR(totals[d.id] || 0)}</strong>
+                  <strong className="text-slate-900">
+                    {formatINR(totals[d.id] || 0)}
+                  </strong>
                 </span>
                 <Link
                   href={`/admin/orders?distributor=${d.id}`}
-                  className="text-teal-700"
+                  className="font-medium text-teal-700 hover:text-teal-900"
                 >
-                  View orders
+                  View orders →
                 </Link>
               </div>
             </div>

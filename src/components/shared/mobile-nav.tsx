@@ -2,66 +2,60 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Bell,
-  Boxes,
-  ClipboardList,
-  LayoutDashboard,
-  PackageSearch,
-  ShoppingCart,
-  Store,
-  Users,
-} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCartOptional } from "@/components/distributor/cart-context";
+import {
+  adminMobileNav,
+  distributorMobileNav,
+  isNavActive,
+} from "@/components/shared/nav-config";
 
-const adminItems = [
-  { href: "/admin", icon: LayoutDashboard, label: "Home" },
-  { href: "/admin/inventory", icon: Boxes, label: "Stock" },
-  { href: "/admin/orders", icon: ClipboardList, label: "Orders" },
-  { href: "/admin/distributors", icon: Users, label: "Dists" },
-  { href: "/admin/notifications", icon: Bell, label: "Alerts" },
-];
-
-const distributorItems = [
-  { href: "/distributor/catalog", icon: Store, label: "Shop" },
-  { href: "/distributor/cart", icon: ShoppingCart, label: "Cart" },
-  { href: "/distributor/orders", icon: ClipboardList, label: "Orders" },
-  { href: "/distributor/stock-requests", icon: PackageSearch, label: "Requests" },
-  { href: "/distributor/notifications", icon: Bell, label: "Alerts" },
-];
-
-export function MobileNav({ role }: { role: "admin" | "distributor" }) {
+export function MobileNav({
+  role,
+  unread = 0,
+}: {
+  role: "admin" | "distributor";
+  unread?: number;
+}) {
   const pathname = usePathname();
-  const items = role === "admin" ? adminItems : distributorItems;
+  const items = role === "admin" ? adminMobileNav : distributorMobileNav;
+  const cart = useCartOptional();
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-teal-100/80 bg-white/90 shadow-[0_-8px_30px_rgba(15,118,110,0.08)] backdrop-blur-xl md:hidden">
       <ul className="grid grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;
-          const active =
-            pathname === item.href ||
-            (item.href !== "/admin" &&
-              item.href !== "/distributor/catalog" &&
-              pathname.startsWith(item.href));
+          const active = isNavActive(pathname, item.href);
+          const badge =
+            item.badge === "notifications" && unread > 0
+              ? unread
+              : item.badge === "cart" && cart && cart.totalItems > 0
+                ? cart.totalItems
+                : null;
           return (
             <li key={item.href}>
               <Link
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium transition",
+                  "relative flex flex-col items-center gap-1 px-1 py-2.5 text-[10px] font-medium transition",
                   active ? "text-teal-700" : "text-slate-500"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-xl",
+                    "relative flex h-8 w-8 items-center justify-center rounded-xl",
                     active ? "bg-teal-100" : "bg-transparent"
                   )}
                 >
                   <Icon className="h-4 w-4" />
+                  {badge ? (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-slate-900">
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  ) : null}
                 </span>
-                {item.label}
+                {item.shortLabel || item.label}
               </Link>
             </li>
           );

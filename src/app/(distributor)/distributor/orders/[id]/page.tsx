@@ -4,8 +4,10 @@ import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CancelOrderButton } from "@/components/distributor/cancel-order-button";
+import { PageHero } from "@/components/shared/page-hero";
 import { getOrder } from "@/lib/db/queries";
 import { formatDateTime, formatINR } from "@/lib/utils";
+import { ORDER_STATUS_LABELS } from "@/lib/types";
 
 const STEPS = ["pending", "accepted", "dispatched", "delivered"] as const;
 
@@ -20,45 +22,61 @@ export default async function DistributorOrderDetailPage({
   if (!order) notFound();
 
   const activeIdx = STEPS.indexOf(order.status as (typeof STEPS)[number]);
+  const isTerminal = ["rejected", "cancelled"].includes(order.status);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link href="/distributor/orders" className="text-sm text-teal-700">
+      <Link
+        href="/distributor/orders"
+        className="text-sm font-medium text-teal-700 hover:text-teal-900"
+      >
         ← Back to orders
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold">{order.order_number}</h1>
-          <p className="text-sm text-slate-600">
-            Placed {formatDateTime(order.created_at)}
-          </p>
-        </div>
-        <StatusBadge status={order.status} />
-      </div>
+      <PageHero
+        title={order.order_number}
+        subtitle={`Placed ${formatDateTime(order.created_at)}`}
+        action={<StatusBadge status={order.status} />}
+      />
 
-      {!["rejected", "cancelled"].includes(order.status) ? (
+      {isTerminal ? (
+        <Card className="border-slate-200 bg-slate-50">
+          <h2 className="font-semibold text-slate-900">Order closed</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            This order was {ORDER_STATUS_LABELS[order.status].toLowerCase()}
+            {order.cancelled_at || order.rejected_at
+              ? ` on ${formatDateTime(
+                  (order.cancelled_at || order.rejected_at)!
+                )}`
+              : ""}
+            . Reserved stock was restored where applicable.
+          </p>
+        </Card>
+      ) : (
         <Card>
           <h2 className="mb-4 font-semibold">Tracking</h2>
           <ol className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {STEPS.map((step, idx) => {
               const done = activeIdx >= idx;
+              const current = activeIdx === idx;
               return (
                 <li
                   key={step}
-                  className={`rounded-xl px-3 py-3 text-center text-sm ${
+                  className={`rounded-2xl px-3 py-3.5 text-center text-sm font-medium transition ${
                     done
-                      ? "bg-teal-700 text-white"
+                      ? current
+                        ? "bg-gradient-to-b from-teal-500 to-teal-700 text-white shadow-md shadow-teal-900/20"
+                        : "bg-teal-700 text-white"
                       : "bg-slate-100 text-slate-500"
                   }`}
                 >
-                  {step}
+                  {ORDER_STATUS_LABELS[step]}
                 </li>
               );
             })}
           </ol>
         </Card>
-      ) : null}
+      )}
 
       <Card>
         <h2 className="mb-3 font-semibold">Items</h2>
@@ -66,7 +84,7 @@ export default async function DistributorOrderDetailPage({
           {order.order_items?.map((item) => (
             <li
               key={item.id}
-              className="flex justify-between border-b border-slate-100 py-2 text-sm"
+              className="flex justify-between border-b border-slate-100 py-2.5 text-sm last:border-0"
             >
               <span>
                 {item.product_name} × {item.quantity}
@@ -78,6 +96,11 @@ export default async function DistributorOrderDetailPage({
         <p className="mt-4 text-right text-lg font-semibold">
           Total {formatINR(order.total_amount)}
         </p>
+        {order.notes ? (
+          <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
+            Note: {order.notes}
+          </p>
+        ) : null}
       </Card>
 
       {order.status === "pending" ? (

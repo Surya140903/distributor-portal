@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ShoppingCart } from "lucide-react";
 import { placeOrder } from "@/actions/orders";
 import { useCart } from "@/components/distributor/cart-context";
 import { ProductImage } from "@/components/shared/product-image";
@@ -12,7 +14,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { formatINR } from "@/lib/utils";
 
 export function CartClient() {
-  const { items, updateQuantity, removeItem, clear, totalAmount } = useCart();
+  const { items, updateQuantity, removeItem, clear, totalAmount, totalItems } =
+    useCart();
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -23,12 +26,25 @@ export function CartClient() {
       <EmptyState
         title="Your cart is empty"
         description="Browse products and add items to place an order."
+        icon={ShoppingCart}
+        action={
+          <Link
+            href="/distributor/catalog"
+            className="inline-flex rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white"
+          >
+            Browse catalog
+          </Link>
+        }
       />
     );
   }
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-slate-500">
+        {totalItems} item{totalItems === 1 ? "" : "s"} in cart
+      </p>
+
       {items.map((item) => (
         <Card key={item.productId} className="flex flex-col gap-3 sm:flex-row">
           <div className="w-full sm:w-28">
@@ -78,7 +94,7 @@ export function CartClient() {
         </Card>
       ))}
 
-      <Card className="space-y-3">
+      <Card className="space-y-3 border-teal-100 bg-gradient-to-br from-white to-teal-50/40">
         <label className="block text-sm font-medium">Order notes</label>
         <Input
           value={notes}
@@ -105,7 +121,11 @@ export function CartClient() {
                   return;
                 }
                 clear();
-                router.push("/distributor/orders");
+                router.push(
+                  result.order?.id
+                    ? `/distributor/orders/${result.order.id}`
+                    : "/distributor/orders"
+                );
                 router.refresh();
               });
             }}
@@ -114,7 +134,7 @@ export function CartClient() {
           </Button>
         </div>
         {error ? (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
           </p>
         ) : (

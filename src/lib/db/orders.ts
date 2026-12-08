@@ -5,7 +5,7 @@ import {
   createNotification,
   notifyHeads,
 } from "@/lib/db/notifications";
-import type { OrderStatus } from "@/lib/types";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/types";
 
 function nextOrderNumber() {
   const d = new Date();
@@ -26,7 +26,7 @@ export async function placeOrder(
       `SELECT * FROM users WHERE id = ? AND role = 'DISTRIBUTOR' AND is_active = 1`,
       [distributorId]
     );
-    if (!dist) throw new Error("Only active distributors can place orders");
+    if (!dist) throw new Error("Only active dealers can place orders");
 
     const orderId = newId();
     const orderNumber = nextOrderNumber();
@@ -204,7 +204,7 @@ export async function updateOrderStatus(
         throw new Error("Not allowed");
       }
       if (status !== "pending") {
-        throw new Error("Distributors can only cancel pending orders");
+        throw new Error("Dealers can only cancel pending orders");
       }
     } else if (actorRole !== "HEAD") {
       throw new Error("Only Head can update order status");
@@ -227,7 +227,7 @@ export async function updateOrderStatus(
         throw new Error("Order cannot be cancelled in current status");
       }
       if (actorRole !== "HEAD" && status !== "pending") {
-        throw new Error("Distributors can only cancel pending orders");
+        throw new Error("Dealers can only cancel pending orders");
       }
     }
 
@@ -266,11 +266,12 @@ export async function updateOrderStatus(
       ]
     );
 
+    const statusLabel = ORDER_STATUS_LABELS[newStatus];
     await createNotification(
       String(order.distributor_id),
       "order_status",
-      `Order ${order.order_number} is now ${newStatus}`,
-      `Your order ${order.order_number} status changed to ${newStatus}.`,
+      `Order ${order.order_number} is now ${statusLabel}`,
+      `Your order ${order.order_number} status changed to ${statusLabel}.`,
       { order_id: order.id, status: newStatus }
     );
   });

@@ -61,11 +61,11 @@ export async function updateDistributor(formData: FormData) {
   const isActive =
     formData.get("is_active") === "on" || formData.get("is_active") === "true";
 
-  if (!id || !fullName) return { error: "Distributor id and name are required." };
+  if (!id || !fullName) return { error: "Dealer id and name are required." };
 
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
-    return { error: "Distributor not found." };
+    return { error: "Dealer not found." };
   }
 
   await execute(
@@ -92,7 +92,7 @@ export async function toggleDistributorActive(id: string, isActive: boolean) {
   await requireUser("HEAD");
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
-    return { error: "Distributor not found." };
+    return { error: "Dealer not found." };
   }
 
   await execute(

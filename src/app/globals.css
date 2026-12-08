@@ -285,6 +285,18 @@ h3 {
   background: rgba(240, 253, 250, 0.7);
 }
 
+.table-shell {
+  overflow: hidden;
+  border-radius: 1.35rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow);
+}
+
+.btn-press:active {
+  transform: scale(0.98);
+}
+
 .login-mesh {
   background:
     radial-gradient(ellipse 55% 45% at 15% 20%, rgba(45, 212, 191, 0.35), transparent 55%),

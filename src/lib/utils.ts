@@ -39,3 +39,60 @@ export function whatsAppClickToChatUrl(phone: string, message: string) {
   const text = encodeURIComponent(message);
   return `https://wa.me/${digits}?text=${text}`;
 }
+
+export function downloadCsv(filename: string, rows: string[][]) {
+  const escape = (cell: string) => {
+    if (/[",\n]/.test(cell)) return `"${cell.replace(/"/g, '""')}"`;
+    return cell;
+  };
+  const csv = rows.map((row) => row.map(escape).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  new_order: "New order",
+  order_status: "Order update",
+  stock_request: "Stock request",
+  stock_request_fulfilled: "Stock fulfilled",
+  low_stock: "Low stock",
+  restock: "Back in stock",
+  price_change: "Price update",
+};
+
+export function notificationHref(
+  type: string,
+  metadata: Record<string, unknown>,
+  role: "HEAD" | "DISTRIBUTOR"
+): string | null {
+  const orderId = metadata.order_id ? String(metadata.order_id) : null;
+  const productId = metadata.product_id ? String(metadata.product_id) : null;
+
+  if (orderId) {
+    return role === "HEAD"
+      ? `/admin/orders/${orderId}`
+      : `/distributor/orders/${orderId}`;
+  }
+  if (type === "stock_request" || type === "stock_request_fulfilled") {
+    return role === "HEAD"
+      ? "/admin/stock-requests"
+      : "/distributor/stock-requests";
+  }
+  if ((type === "low_stock" || type === "restock") && role === "HEAD") {
+    return productId
+      ? `/admin/inventory?highlight=${productId}`
+      : "/admin/inventory";
+  }
+  if ((type === "low_stock" || type === "restock") && role === "DISTRIBUTOR") {
+    return "/distributor/catalog";
+  }
+  if (type === "price_change") {
+    return role === "HEAD" ? "/admin/inventory" : "/distributor/catalog";
+  }
+  return null;
+}

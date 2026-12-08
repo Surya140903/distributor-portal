@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { boolToInt, execute } from "@/lib/db";
+import { boolToInt, execute, queryAll, withTransaction } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { adjustProductStock } from "@/lib/db/inventory";
+import { notifyDistributors } from "@/lib/db/notifications";
 import { getProduct } from "@/lib/db/queries";
+import type { PriceChangeFrequency, PriceChangeType } from "@/lib/types";
+import { formatINR } from "@/lib/utils";
 
 export async function upsertCategory(formData: FormData) {
   await requireUser("HEAD");
@@ -185,4 +188,158 @@ export async function toggleProductActive(productId: string, isActive: boolean) 
   revalidatePath("/admin/inventory");
   revalidatePath("/distributor/catalog");
   return { success: true };
+}
+
+function roundPrice(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function computeNewPrice(
+  oldPrice: number,
+  changeType: PriceChangeType,
+  value: number
+) {
+  if (changeType === "set") return roundPrice(value);
+  if (changeType === "percent") {
+    return roundPrice(oldPrice * (1 + value / 100));
+  }
+  return roundPrice(oldPrice + value);
+}
+
+export async function applyPriceChanges(formData: FormData) {
+  const user = await requireUser("HEAD");
+
+  const changeType = String(formData.get("change_type") || "") as PriceChangeType;
+  const frequencyRaw = String(formData.get("frequency") || "adhoc");
+  const frequency = (
+    ["weekly", "monthly", "adhoc"].includes(frequencyRaw)
+      ? frequencyRaw
+      : "adhoc"
+  ) as PriceChangeFrequency;
+  const value = Number(formData.get("value"));
+  const note = String(formData.get("note") || "").trim() || null;
+  const scope = String(formData.get("scope") || "all");
+  const productId = String(formData.get("product_id") || "");
+  const categoryId = String(formData.get("category_id") || "");
+  const notifyDealers = formData.get("notify_dealers") === "on";
+
+  if (!["set", "percent", "amount"].includes(changeType)) {
+    return { error: "Choose how to change the price." };
+  }
+  if (!Number.isFinite(value)) {
+    return { error: "Enter a valid price adjustment value." };
+  }
+  if (changeType === "set" && value < 0) {
+    return { error: "New price cannot be negative." };
+  }
+  if (changeType === "percent" && value === 0) {
+    return { error: "Percent change cannot be zero." };
+  }
+  if (changeType === "amount" && value === 0) {
+    return { error: "Amount change cannot be zero." };
+  }
+
+  let products: Array<Record<string, unknown>>;
+  if (scope === "product") {
+    if (!productId) return { error: "Select a product." };
+    const row = await getProduct(productId);
+    if (!row) return { error: "Product not found." };
+    products = [{ id: row.id, name: row.name, price: row.price }];
+  } else if (scope === "category") {
+    if (!categoryId) return { error: "Select a category." };
+    products = await queryAll(
+      `SELECT id, name, price FROM products WHERE category_id = ? AND is_active = 1`,
+      [categoryId]
+    );
+  } else {
+    products = await queryAll(
+      `SELECT id, name, price FROM products WHERE is_active = 1`
+    );
+  }
+
+  if (products.length === 0) {
+    return { error: "No products matched this price update." };
+  }
+
+  const stamp = nowIso();
+  const updated: Array<{ name: string; oldPrice: number; newPrice: number }> =
+    [];
+
+  try {
+    await withTransaction(async () => {
+      for (const product of products) {
+        const id = String(product.id);
+        const oldPrice = Number(product.price);
+        const newPrice = computeNewPrice(oldPrice, changeType, value);
+        if (newPrice < 0) {
+          throw new Error(`Price for ${product.name} would become negative.`);
+        }
+        if (newPrice === oldPrice) continue;
+
+        await execute(
+          `UPDATE products SET price = ?, updated_at = ? WHERE id = ?`,
+          [newPrice, stamp, id]
+        );
+        await execute(
+          `INSERT INTO price_changes (
+            id, product_id, old_price, new_price, change_type, frequency, note, actor_id, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            newId(),
+            id,
+            oldPrice,
+            newPrice,
+            changeType,
+            frequency,
+            note,
+            user.id,
+            stamp,
+          ]
+        );
+        updated.push({
+          name: String(product.name),
+          oldPrice,
+          newPrice,
+        });
+      }
+    });
+  } catch (e) {
+    return {
+      error: e instanceof Error ? e.message : "Failed to update prices.",
+    };
+  }
+
+  if (updated.length === 0) {
+    return { error: "No prices changed — values already match." };
+  }
+
+  if (notifyDealers) {
+    const freqLabel =
+      frequency === "weekly"
+        ? "Weekly"
+        : frequency === "monthly"
+          ? "Monthly"
+          : "Market";
+    const preview = updated
+      .slice(0, 5)
+      .map(
+        (u) =>
+          `${u.name}: ${formatINR(u.oldPrice)} → ${formatINR(u.newPrice)}`
+      )
+      .join("; ");
+    const more =
+      updated.length > 5 ? ` (+${updated.length - 5} more)` : "";
+    await notifyDistributors(
+      "price_change",
+      `${freqLabel} price update`,
+      `${updated.length} product price${updated.length === 1 ? "" : "s"} updated for market rates. ${preview}${more}`,
+      { count: updated.length, frequency }
+    );
+  }
+
+  revalidatePath("/admin/inventory");
+  revalidatePath("/distributor/catalog");
+  revalidatePath("/distributor");
+  revalidatePath("/distributor/notifications");
+  return { success: true, updated: updated.length };
 }

@@ -2,38 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Bell,
-  Boxes,
-  ClipboardList,
-  LayoutDashboard,
-  LogOut,
-  PackageSearch,
-  ShoppingCart,
-  Store,
-  Users,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
-
-type NavItem = { href: string; label: string; icon: React.ElementType };
-
-const adminNav: NavItem[] = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-  { href: "/admin/distributors", label: "Distributors", icon: Users },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
-  { href: "/admin/stock-requests", label: "Stock Requests", icon: PackageSearch },
-  { href: "/admin/notifications", label: "Notifications", icon: Bell },
-];
-
-const distributorNav: NavItem[] = [
-  { href: "/distributor/catalog", label: "Products", icon: Store },
-  { href: "/distributor/cart", label: "Cart", icon: ShoppingCart },
-  { href: "/distributor/orders", label: "My Orders", icon: ClipboardList },
-  { href: "/distributor/stock-requests", label: "Stock Requests", icon: PackageSearch },
-  { href: "/distributor/notifications", label: "Notifications", icon: Bell },
-];
+import { useCartOptional } from "@/components/distributor/cart-context";
+import {
+  adminNav,
+  distributorNav,
+  isNavActive,
+} from "@/components/shared/nav-config";
 
 export function Sidebar({
   role,
@@ -46,6 +23,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const items = role === "admin" ? adminNav : distributorNav;
+  const cart = useCartOptional();
 
   return (
     <aside className="relative flex h-full w-72 flex-col overflow-hidden border-r border-teal-950/50 bg-[#041512] text-slate-100">
@@ -63,7 +41,7 @@ export function Sidebar({
               Riyaz
             </p>
             <h1 className="text-xl font-semibold text-white">
-              {role === "admin" ? "Head Desk" : "Distributor"}
+              {role === "admin" ? "Distributor Desk" : "Dealer Portal"}
             </h1>
           </div>
         </div>
@@ -72,16 +50,16 @@ export function Sidebar({
         </p>
       </div>
 
-      <nav className="relative flex-1 space-y-1.5 p-3">
+      <nav className="relative flex-1 space-y-1.5 overflow-y-auto p-3">
         {items.map((item) => {
-          const active =
-            pathname === item.href ||
-            (item.href !== "/admin" &&
-              item.href !== "/distributor/catalog" &&
-              pathname.startsWith(item.href));
+          const active = isNavActive(pathname, item.href);
           const Icon = item.icon;
-          const showBadge =
-            item.label === "Notifications" && unread > 0 ? unread : null;
+          const badge =
+            item.badge === "notifications" && unread > 0
+              ? unread
+              : item.badge === "cart" && cart && cart.totalItems > 0
+                ? cart.totalItems
+                : null;
           return (
             <Link
               key={item.href}
@@ -104,9 +82,9 @@ export function Sidebar({
                 <Icon className="h-4 w-4" />
               </span>
               <span className="flex-1 font-medium">{item.label}</span>
-              {showBadge ? (
+              {badge ? (
                 <span className="rounded-xl bg-amber-300 px-2 py-0.5 text-[10px] font-bold text-slate-900">
-                  {showBadge}
+                  {badge > 99 ? "99+" : badge}
                 </span>
               ) : null}
             </Link>

@@ -122,7 +122,7 @@ export function ProductForm({
           name="is_active"
           defaultChecked={product?.is_active ?? true}
         />
-        Active (visible to distributors)
+        Active (visible to dealers)
       </label>
 
       {error ? (

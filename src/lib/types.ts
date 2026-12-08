@@ -57,6 +57,22 @@ export interface Product {
   categories?: Category | null;
 }
 
+export type PriceChangeType = "set" | "percent" | "amount";
+export type PriceChangeFrequency = "weekly" | "monthly" | "adhoc";
+
+export interface PriceChange {
+  id: string;
+  product_id: string;
+  old_price: number;
+  new_price: number;
+  change_type: PriceChangeType;
+  frequency: PriceChangeFrequency | null;
+  note: string | null;
+  actor_id: string | null;
+  created_at: string;
+  products?: Pick<Product, "name" | "sku"> | null;
+}
+
 export interface Order {
   id: string;
   order_number: string;

@@ -13,9 +13,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Riyaz Distributor Portal",
+  title: "Riyaz Dealer Portal",
   description:
-    "Distributor and inventory management for Head/Admin and distributors.",
+    "Dealer ordering portal for Riyaz distribution — inventory, catalog, and fulfillment.",
 };
 
 export default function RootLayout({

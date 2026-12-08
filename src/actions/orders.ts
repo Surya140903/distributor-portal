@@ -31,7 +31,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   const user = await requireUser();
 
   if (user.role === "DISTRIBUTOR" && status !== "cancelled") {
-    return { error: "Distributors can only cancel pending orders." };
+    return { error: "Dealers can only cancel pending orders." };
   }
 
   try {

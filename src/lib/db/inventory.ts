@@ -38,7 +38,7 @@ export async function maybeEmitStockAlerts(
     await notifyDistributors(
       "restock",
       `Back in stock: ${productName}`,
-      `Good News! Product ${productName} is back in stock. You can now place your order through the distributor portal.`,
+      `Good News! Product ${productName} is back in stock. You can now place your order through the dealer portal.`,
       { product_id: productId, stock_qty: newQty }
     );
 

@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/components/distributor/cart-context";
 import { StockRequestForm } from "@/components/distributor/stock-request-form";
@@ -46,10 +47,10 @@ export function CatalogClient({
             className="rounded-xl border-slate-200/80 bg-white/90 py-2.5 pl-10"
           />
         </div>
-        <select
+        <Select
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2.5 text-sm"
+          className="border-slate-200/80 bg-white/90"
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -57,7 +58,7 @@ export function CatalogClient({
               {c.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {message ? (

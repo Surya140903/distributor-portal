@@ -24,7 +24,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <span className="hidden h-2 w-2 rounded-full bg-teal-500 sm:inline-block" />
                 <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">
-                  Riyaz · {role === "admin" ? "Head" : "Distributor"}
+                  Riyaz · {role === "admin" ? "Distributor" : "Dealer"}
                 </p>
               </div>
               <h2 className="mt-0.5 truncate text-lg font-semibold text-slate-900 md:text-xl">
@@ -45,7 +45,7 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-10">{children}</main>
       </div>
-      <MobileNav role={role} />
+      <MobileNav role={role} unread={unread} />
     </div>
   );
 }

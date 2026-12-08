@@ -19,7 +19,7 @@ export function CreateDistributorForm() {
 
   return (
     <Card>
-      <h2 className="mb-3 text-lg font-semibold">Add distributor</h2>
+      <h2 className="mb-3 text-lg font-semibold">Add dealer</h2>
       <form
         className="grid gap-3 sm:grid-cols-2"
         action={(fd) => {
@@ -68,7 +68,7 @@ export function CreateDistributorForm() {
         ) : null}
         {success ? (
           <p className="sm:col-span-2 text-sm text-emerald-700">
-            Distributor created. Share the login name and password securely.
+            Dealer created. Share the login name and password securely.
           </p>
         ) : null}
       </form>

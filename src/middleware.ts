@@ -45,14 +45,13 @@ export async function middleware(request: NextRequest) {
 
   if (session && isAuthRoute) {
     const url = request.nextUrl.clone();
-    url.pathname =
-      session.role === "HEAD" ? "/admin" : "/distributor/catalog";
+    url.pathname = session.role === "HEAD" ? "/admin" : "/distributor";
     return NextResponse.redirect(url);
   }
 
   if (session && isAdminRoute && session.role !== "HEAD") {
     const url = request.nextUrl.clone();
-    url.pathname = "/distributor/catalog";
+    url.pathname = "/distributor";
     return NextResponse.redirect(url);
   }
 
