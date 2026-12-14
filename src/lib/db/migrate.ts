@@ -1,7 +1,7 @@
 import type { Client } from "@libsql/client";
 
 /** Target schema version persisted in `_schema_meta`. */
-export const DB_SCHEMA_VERSION = 3;
+export const DB_SCHEMA_VERSION = 4;
 
 async function tableExists(client: Client, table: string) {
   const rs = await client.execute({
@@ -11,9 +11,19 @@ async function tableExists(client: Client, table: string) {
   return rs.rows.length > 0;
 }
 
+function rowColumnName(row: Record<string, unknown>): string {
+  if (row.name != null) return String(row.name);
+  if (row.Name != null) return String(row.Name);
+  // PRAGMA table_info column order: cid, name, type, notnull, dflt_value, pk
+  if (row[1] != null) return String(row[1]);
+  return "";
+}
+
 async function columnExists(client: Client, table: string, column: string) {
   const rs = await client.execute(`PRAGMA table_info(${table})`);
-  return rs.rows.some((row) => String(row.name) === column);
+  return rs.rows.some(
+    (row) => rowColumnName(row as Record<string, unknown>) === column
+  );
 }
 
 async function getMeta(client: Client, key: string) {
@@ -33,22 +43,41 @@ async function setMeta(client: Client, key: string, value: string) {
   });
 }
 
+async function addColumnIfMissing(
+  client: Client,
+  table: string,
+  column: string,
+  definition: string
+) {
+  if (await columnExists(client, table, column)) return;
+  try {
+    await client.execute(
+      `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
+    );
+  } catch (error) {
+    // Concurrent cold starts may race on ADD COLUMN
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/duplicate column/i.test(message)) throw error;
+  }
+}
+
 async function rebuildUsersForRoles(client: Client) {
   const rs = await client.execute(
     `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'`
   );
   const createSql = String(rs.rows[0]?.sql || "");
-  if (
-    createSql.includes("'ABOVE_HEAD'") &&
-    createSql.includes("head_id")
-  ) {
+  if (createSql.includes("'ABOVE_HEAD'") && createSql.includes("head_id")) {
     return;
   }
 
-  await client.execute("PRAGMA foreign_keys = OFF");
+  // Prefer additive column first — works on Turso HTTP without table rebuild.
+  await addColumnIfMissing(client, "users", "head_id", "TEXT");
+
+  // Expand role CHECK in one batch so Turso keeps foreign_keys=OFF for DROP.
   try {
-    await client.execute(`
-      CREATE TABLE users_v3 (
+    const statements = [
+      "PRAGMA foreign_keys = OFF",
+      `CREATE TABLE users_v3 (
         id TEXT PRIMARY KEY,
         login_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
         password_hash TEXT NOT NULL,
@@ -60,49 +89,62 @@ async function rebuildUsersForRoles(client: Client) {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         role TEXT NOT NULL CHECK (role IN ('ABOVE_HEAD', 'HEAD', 'DISTRIBUTOR')),
-        head_id TEXT REFERENCES users_v3(id) ON DELETE SET NULL
-      )
-    `);
-
-    const hasHeadId = await columnExists(client, "users", "head_id");
-    await client.execute(`
-      INSERT INTO users_v3 (
+        head_id TEXT
+      )`,
+      `INSERT INTO users_v3 (
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id
       )
       SELECT
         id, login_name, password_hash, phone_number, full_name,
-        company_name, address, is_active, created_at, updated_at, role,
-        ${hasHeadId ? "head_id" : "NULL"}
-      FROM users
-    `);
+        company_name, address, is_active, created_at, updated_at, role, head_id
+      FROM users`,
+      "DROP TABLE users",
+      "ALTER TABLE users_v3 RENAME TO users",
+      "DROP INDEX IF EXISTS users_one_head",
+      `CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head
+        ON users (role) WHERE role = 'ABOVE_HEAD'`,
+      "CREATE INDEX IF NOT EXISTS idx_users_head ON users(head_id)",
+      "PRAGMA foreign_keys = ON",
+    ];
 
-    await client.execute(`DROP TABLE users`);
-    await client.execute(`ALTER TABLE users_v3 RENAME TO users`);
-    await client.execute(`DROP INDEX IF EXISTS users_one_head`);
-    await client.execute(`
-      CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head
-        ON users (role) WHERE role = 'ABOVE_HEAD'
-    `);
-    await client.execute(
-      `CREATE INDEX IF NOT EXISTS idx_users_head ON users(head_id)`
+    if (typeof client.batch === "function") {
+      await client.batch(
+        statements.map((sql) => ({ sql })),
+        "write"
+      );
+    } else {
+      for (const sql of statements) {
+        await client.execute(sql);
+      }
+    }
+  } catch (error) {
+    console.error(
+      "[migrate] users rebuild skipped:",
+      error instanceof Error ? error.message : error
     );
-  } finally {
-    await client.execute("PRAGMA foreign_keys = ON");
   }
 }
 
 async function ensureOrderPaymentColumns(client: Client) {
-  if (!(await columnExists(client, "orders", "amount_paid"))) {
-    await client.execute(
-      `ALTER TABLE orders ADD COLUMN amount_paid REAL NOT NULL DEFAULT 0`
-    );
-  }
+  await addColumnIfMissing(
+    client,
+    "orders",
+    "amount_paid",
+    "REAL NOT NULL DEFAULT 0"
+  );
+  await addColumnIfMissing(
+    client,
+    "orders",
+    "payment_status",
+    "TEXT NOT NULL DEFAULT 'pending'"
+  );
+
+  // Verify columns exist — critical for production Turso
   if (!(await columnExists(client, "orders", "payment_status"))) {
-    await client.execute(
-      `ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'pending'`
-    );
+    throw new Error("Migration failed: orders.payment_status still missing");
   }
+
   await client.execute(`
     UPDATE orders
     SET payment_status = CASE
@@ -115,7 +157,36 @@ async function ensureOrderPaymentColumns(client: Client) {
   `);
 }
 
+async function ensurePaymentsTable(client: Client) {
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS payments (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      distributor_id TEXT NOT NULL REFERENCES users(id),
+      amount REAL NOT NULL CHECK (amount > 0),
+      note TEXT,
+      confirmed_by TEXT NOT NULL REFERENCES users(id),
+      confirmed_at TEXT NOT NULL DEFAULT (datetime('now')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await client.execute(`
+    CREATE INDEX IF NOT EXISTS idx_payments_order
+      ON payments(order_id, confirmed_at)
+  `);
+  await client.execute(`
+    CREATE INDEX IF NOT EXISTS idx_payments_distributor
+      ON payments(distributor_id, confirmed_at)
+  `);
+  await client.execute(`
+    CREATE INDEX IF NOT EXISTS idx_orders_payment_status
+      ON orders(payment_status)
+  `);
+}
+
 async function backfillDealerHeads(client: Client) {
+  if (!(await columnExists(client, "users", "head_id"))) return;
+
   const head = await client.execute(
     `SELECT id FROM users WHERE role = 'HEAD' ORDER BY created_at ASC LIMIT 1`
   );
@@ -132,17 +203,21 @@ async function backfillDealerHeads(client: Client) {
 
 /**
  * Additive migrations for databases created before SCHEMA_VERSION bumps.
- * Safe to re-run (idempotent).
+ * Safe to re-run (idempotent). Payment columns always verified.
  */
 export async function migrateDatabase(client: Client) {
+  // Always ensure payment columns first — do not gate on version so a failed
+  // earlier users rebuild cannot leave Turso missing payment_status.
+  if (await tableExists(client, "orders")) {
+    await ensureOrderPaymentColumns(client);
+  }
+  await ensurePaymentsTable(client);
+
   const current = Number((await getMeta(client, "version")) || 0);
 
-  if (current < 3) {
+  if (current < 4) {
     if (await tableExists(client, "users")) {
       await rebuildUsersForRoles(client);
-    }
-    if (await tableExists(client, "orders")) {
-      await ensureOrderPaymentColumns(client);
     }
     await backfillDealerHeads(client);
   }
