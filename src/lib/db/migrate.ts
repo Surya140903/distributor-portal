@@ -120,6 +120,8 @@ async function rebuildUsersForRoles(client: Client) {
 
 async function ensureAboveHeadFlag(client: Client) {
   if (!(await tableExists(client, "users"))) return;
+  // Allow multiple HEAD rows (Above Head may be stored as HEAD + flag).
+  await client.execute(`DROP INDEX IF EXISTS users_one_head`);
   await addColumnIfMissing(
     client,
     "users",
