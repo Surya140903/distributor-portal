@@ -5,20 +5,26 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useCartOptional } from "@/components/distributor/cart-context";
 import {
-  adminMobileNav,
   distributorMobileNav,
+  getAdminMobileNav,
   isNavActive,
 } from "@/components/shared/nav-config";
+import type { UserRole } from "@/lib/types";
 
 export function MobileNav({
   role,
+  userRole,
   unread = 0,
 }: {
   role: "admin" | "distributor";
+  userRole?: UserRole;
   unread?: number;
 }) {
   const pathname = usePathname();
-  const items = role === "admin" ? adminMobileNav : distributorMobileNav;
+  const items =
+    role === "admin"
+      ? getAdminMobileNav(userRole ?? "HEAD")
+      : distributorMobileNav;
   const cart = useCartOptional();
 
   return (

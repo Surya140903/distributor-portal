@@ -7,23 +7,36 @@ import { cn } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
 import { useCartOptional } from "@/components/distributor/cart-context";
 import {
-  adminNav,
   distributorNav,
+  getAdminNav,
   isNavActive,
 } from "@/components/shared/nav-config";
+import type { UserRole } from "@/lib/types";
 
 export function Sidebar({
   role,
+  userRole,
   name,
   unread = 0,
 }: {
   role: "admin" | "distributor";
+  userRole?: UserRole;
   name: string;
   unread?: number;
 }) {
   const pathname = usePathname();
-  const items = role === "admin" ? adminNav : distributorNav;
+  const items =
+    role === "admin"
+      ? getAdminNav(userRole ?? "HEAD")
+      : distributorNav;
   const cart = useCartOptional();
+
+  const deskTitle =
+    userRole === "ABOVE_HEAD"
+      ? "Above Head Desk"
+      : role === "admin"
+        ? "Distributor Desk"
+        : "Dealer Portal";
 
   return (
     <aside className="relative flex h-full w-72 flex-col overflow-hidden border-r border-teal-950/50 bg-[#041512] text-slate-100">
@@ -40,9 +53,7 @@ export function Sidebar({
             <p className="text-[11px] uppercase tracking-[0.3em] text-teal-300/90">
               Riyaz
             </p>
-            <h1 className="text-xl font-semibold text-white">
-              {role === "admin" ? "Distributor Desk" : "Dealer Portal"}
-            </h1>
+            <h1 className="text-xl font-semibold text-white">{deskTitle}</h1>
           </div>
         </div>
         <p className="mt-4 truncate rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-teal-50/85">

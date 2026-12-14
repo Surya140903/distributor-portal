@@ -22,7 +22,7 @@ export function NotificationsList({
   role,
 }: {
   notifications: Notification[];
-  role: "HEAD" | "DISTRIBUTOR";
+  role: "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR";
 }) {
   const [pending, startTransition] = useTransition();
 

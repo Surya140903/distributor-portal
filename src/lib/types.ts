@@ -1,4 +1,6 @@
-export type UserRole = "HEAD" | "DISTRIBUTOR";
+export type UserRole = "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR";
+
+export type AdminRole = "ABOVE_HEAD" | "HEAD";
 
 export type OrderStatus =
   | "pending"
@@ -7,6 +9,8 @@ export type OrderStatus =
   | "delivered"
   | "rejected"
   | "cancelled";
+
+export type PaymentStatus = "pending" | "partial" | "paid";
 
 export type StockRequestStatus = "open" | "fulfilled" | "closed";
 
@@ -29,6 +33,8 @@ export interface User {
   created_at: string;
   updated_at: string;
   role: UserRole;
+  /** Owning Head for dealers; null for admin roles */
+  head_id: string | null;
 }
 
 /** @deprecated use User — kept as alias during UI migration */
@@ -79,6 +85,8 @@ export interface Order {
   distributor_id: string;
   status: OrderStatus;
   total_amount: number;
+  amount_paid: number;
+  payment_status: PaymentStatus;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -92,6 +100,7 @@ export interface Order {
   users?: User | null;
   profiles?: User | null;
   order_items?: OrderItem[];
+  payments?: Payment[];
 }
 
 export interface OrderItem {
@@ -103,6 +112,20 @@ export interface OrderItem {
   unit_price: number;
   quantity: number;
   line_total: number;
+}
+
+export interface Payment {
+  id: string;
+  order_id: string;
+  distributor_id: string;
+  amount: number;
+  note: string | null;
+  confirmed_by: string;
+  confirmed_at: string;
+  created_at: string;
+  order_number?: string;
+  distributor_name?: string | null;
+  confirmed_by_name?: string | null;
 }
 
 export interface InventoryTransaction {
@@ -172,3 +195,30 @@ export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
   rejected: "bg-red-100 text-red-800",
   cancelled: "bg-slate-100 text-slate-700",
 };
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
+  pending: "Pending",
+  partial: "Partially Paid",
+  paid: "Received",
+};
+
+export const PAYMENT_STATUS_COLORS: Record<PaymentStatus, string> = {
+  pending: "bg-amber-100 text-amber-800",
+  partial: "bg-sky-100 text-sky-800",
+  paid: "bg-emerald-100 text-emerald-800",
+};
+
+export function orderBalanceDue(order: Pick<Order, "total_amount" | "amount_paid">) {
+  return Math.max(0, Number(order.total_amount) - Number(order.amount_paid));
+}
+
+export function derivePaymentStatus(
+  totalAmount: number,
+  amountPaid: number
+): PaymentStatus {
+  const paid = Number(amountPaid) || 0;
+  const total = Number(totalAmount) || 0;
+  if (paid <= 0) return "pending";
+  if (paid + 1e-9 >= total) return "paid";
+  return "partial";
+}

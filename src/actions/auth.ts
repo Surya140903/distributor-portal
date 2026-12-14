@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ensureSeeded } from "@/lib/db/seed";
 import { findUserByLogin } from "@/lib/db/queries";
 import { verifyPassword } from "@/lib/password";
+import { homePathForRole, isAdminRole } from "@/lib/roles";
 import {
   clearSessionCookie,
   setSessionCookie,
@@ -40,18 +41,15 @@ export async function signIn(formData: FormData) {
   });
 
   const next = String(formData.get("next") || "").trim();
+  const adminOk = isAdminRole(user.role) && next.startsWith("/admin");
+  const dealerOk =
+    user.role === "DISTRIBUTOR" && next.startsWith("/distributor");
   const safeNext =
-    next.startsWith("/") &&
-    !next.startsWith("//") &&
-    ((user.role === "HEAD" && next.startsWith("/admin")) ||
-      (user.role === "DISTRIBUTOR" && next.startsWith("/distributor")))
+    next.startsWith("/") && !next.startsWith("//") && (adminOk || dealerOk)
       ? next
       : null;
 
-  redirect(
-    safeNext ||
-      (user.role === "HEAD" ? "/admin" : "/distributor")
-  );
+  redirect(safeNext || homePathForRole(user.role));
 }
 
 export async function signOut() {

@@ -3,12 +3,15 @@ import {
   Bell,
   Boxes,
   ClipboardList,
+  IndianRupee,
   LayoutDashboard,
   PackageSearch,
   ShoppingCart,
   Store,
   Users,
+  Wallet,
 } from "lucide-react";
+import type { UserRole } from "@/lib/types";
 
 export type NavItem = {
   href: string;
@@ -18,10 +21,16 @@ export type NavItem = {
   badge?: "notifications" | "cart";
 };
 
-export const adminNav: NavItem[] = [
+const adminBaseNav: NavItem[] = [
   { href: "/admin", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
   { href: "/admin/inventory", label: "Inventory", shortLabel: "Stock", icon: Boxes },
   { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+  {
+    href: "/admin/receivables",
+    label: "Receivables",
+    shortLabel: "Dues",
+    icon: IndianRupee,
+  },
   {
     href: "/admin/stock-requests",
     label: "Stock Requests",
@@ -37,6 +46,26 @@ export const adminNav: NavItem[] = [
     badge: "notifications",
   },
 ];
+
+const paymentsNav: NavItem = {
+  href: "/admin/payments",
+  label: "Payments",
+  shortLabel: "Pay",
+  icon: Wallet,
+};
+
+export function getAdminNav(role: UserRole): NavItem[] {
+  if (role === "ABOVE_HEAD") {
+    const nav = [...adminBaseNav];
+    // Insert Payments after Receivables
+    const recvIdx = nav.findIndex((i) => i.href === "/admin/receivables");
+    nav.splice(recvIdx + 1, 0, paymentsNav);
+    return nav;
+  }
+  return adminBaseNav;
+}
+
+export const adminNav = getAdminNav("HEAD");
 
 export const distributorNav: NavItem[] = [
   { href: "/distributor", label: "Overview", shortLabel: "Home", icon: LayoutDashboard },
@@ -63,13 +92,20 @@ export const distributorNav: NavItem[] = [
   },
 ];
 
-export const adminMobileNav: NavItem[] = [
-  adminNav[0],
-  adminNav[1],
-  adminNav[2],
-  adminNav[3],
-  adminNav[5],
-];
+export function getAdminMobileNav(role: UserRole): NavItem[] {
+  const nav = getAdminNav(role);
+  return [
+    nav[0],
+    nav.find((i) => i.href === "/admin/orders")!,
+    nav.find((i) => i.href === "/admin/receivables")!,
+    role === "ABOVE_HEAD"
+      ? nav.find((i) => i.href === "/admin/payments")!
+      : nav.find((i) => i.href === "/admin/inventory")!,
+    nav.find((i) => i.href === "/admin/notifications")!,
+  ];
+}
+
+export const adminMobileNav = getAdminMobileNav("HEAD");
 
 export const distributorMobileNav: NavItem[] = [
   distributorNav[0],

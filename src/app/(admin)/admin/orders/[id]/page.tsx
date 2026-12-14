@@ -1,23 +1,34 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
+import { ConfirmPaymentForm } from "@/components/admin/confirm-payment-form";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { OrderActions } from "@/components/admin/order-actions";
+import { PaymentSummaryCard } from "@/components/shared/payment-summary-card";
 import { PageHero } from "@/components/shared/page-hero";
 import { getOrder } from "@/lib/db/queries";
+import { canConfirmPayments } from "@/lib/roles";
+import { orderBalanceDue, ORDER_STATUS_LABELS } from "@/lib/types";
 import { formatDateTime, formatINR } from "@/lib/utils";
-import { ORDER_STATUS_LABELS } from "@/lib/types";
 
 export default async function AdminOrderDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireUser("HEAD");
+  const user = await requireAdmin();
   const { id } = await params;
   const order = await getOrder(id);
   if (!order) notFound();
+
+  if (
+    user.role === "HEAD" &&
+    order.users?.head_id &&
+    order.users.head_id !== user.id
+  ) {
+    notFound();
+  }
 
   const timeline = [
     { label: "Placed", at: order.created_at },
@@ -27,6 +38,12 @@ export default async function AdminOrderDetailPage({
     { label: "Rejected", at: order.rejected_at },
     { label: "Cancelled", at: order.cancelled_at },
   ].filter((t) => t.at);
+
+  const balance = orderBalanceDue(order);
+  const showConfirm =
+    canConfirmPayments(user) &&
+    balance > 0 &&
+    !["rejected", "cancelled"].includes(order.status);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -56,6 +73,19 @@ export default async function AdminOrderDetailPage({
             : ""}
         </p>
       </Card>
+
+      <PaymentSummaryCard order={order} payments={order.payments} />
+
+      {showConfirm ? (
+        <Card>
+          <h2 className="mb-3 font-semibold">Confirm payment received</h2>
+          <ConfirmPaymentForm
+            orderId={order.id}
+            orderNumber={order.order_number}
+            balanceDue={balance}
+          />
+        </Card>
+      ) : null}
 
       <Card>
         <h2 className="mb-3 font-semibold">Items</h2>

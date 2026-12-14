@@ -4,11 +4,14 @@ import type {
   Notification,
   Order,
   OrderItem,
+  Payment,
+  PaymentStatus,
   PriceChange,
   Product,
   StockRequest,
   User,
 } from "@/lib/types";
+import { derivePaymentStatus } from "@/lib/types";
 
 type Row = Record<string, unknown>;
 
@@ -24,6 +27,7 @@ export function mapUser(row: Row): User {
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
     role: row.role as User["role"],
+    head_id: (row.head_id as string) || null,
   };
 }
 
@@ -67,13 +71,43 @@ export function mapOrderItem(row: Row): OrderItem {
   };
 }
 
+export function mapPayment(row: Row): Payment {
+  return {
+    id: String(row.id),
+    order_id: String(row.order_id),
+    distributor_id: String(row.distributor_id),
+    amount: Number(row.amount),
+    note: (row.note as string) || null,
+    confirmed_by: String(row.confirmed_by),
+    confirmed_at: String(row.confirmed_at),
+    created_at: String(row.created_at),
+    order_number: row.order_number ? String(row.order_number) : undefined,
+    distributor_name: row.distributor_name
+      ? String(row.distributor_name)
+      : null,
+    confirmed_by_name: row.confirmed_by_name
+      ? String(row.confirmed_by_name)
+      : null,
+  };
+}
+
 export function mapOrder(row: Row, extras?: Partial<Order>): Order {
+  const totalAmount = Number(row.total_amount);
+  const amountPaid = Number(row.amount_paid ?? 0);
+  const rawStatus = row.payment_status as PaymentStatus | undefined;
+  const paymentStatus =
+    rawStatus === "pending" || rawStatus === "partial" || rawStatus === "paid"
+      ? rawStatus
+      : derivePaymentStatus(totalAmount, amountPaid);
+
   const order: Order = {
     id: String(row.id),
     order_number: String(row.order_number),
     distributor_id: String(row.distributor_id),
     status: row.status as Order["status"],
-    total_amount: Number(row.total_amount),
+    total_amount: totalAmount,
+    amount_paid: amountPaid,
+    payment_status: paymentStatus,
     notes: (row.notes as string) || null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),

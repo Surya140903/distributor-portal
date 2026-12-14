@@ -2,10 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { SESSION_COOKIE } from "@/lib/session-constants";
 
+type EdgeRole = "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR";
+
 function secretKey() {
   const secret =
     process.env.SESSION_SECRET || "riyaz-dev-session-secret-change-me";
   return new TextEncoder().encode(secret);
+}
+
+function isAdminRole(role: EdgeRole) {
+  return role === "HEAD" || role === "ABOVE_HEAD";
 }
 
 async function readSession(request: NextRequest) {
@@ -15,13 +21,15 @@ async function readSession(request: NextRequest) {
     const { payload } = await jwtVerify(token, secretKey());
     if (
       typeof payload.userId !== "string" ||
-      (payload.role !== "HEAD" && payload.role !== "DISTRIBUTOR")
+      (payload.role !== "ABOVE_HEAD" &&
+        payload.role !== "HEAD" &&
+        payload.role !== "DISTRIBUTOR")
     ) {
       return null;
     }
     return {
       userId: payload.userId,
-      role: payload.role as "HEAD" | "DISTRIBUTOR",
+      role: payload.role as EdgeRole,
     };
   } catch {
     return null;
@@ -45,11 +53,11 @@ export async function middleware(request: NextRequest) {
 
   if (session && isAuthRoute) {
     const url = request.nextUrl.clone();
-    url.pathname = session.role === "HEAD" ? "/admin" : "/distributor";
+    url.pathname = isAdminRole(session.role) ? "/admin" : "/distributor";
     return NextResponse.redirect(url);
   }
 
-  if (session && isAdminRoute && session.role !== "HEAD") {
+  if (session && isAdminRoute && !isAdminRole(session.role)) {
     const url = request.nextUrl.clone();
     url.pathname = "/distributor";
     return NextResponse.redirect(url);

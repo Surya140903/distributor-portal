@@ -1,14 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
-import { boolToInt, execute } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth";
+import { boolToInt, execute, queryOne } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { findUserById, findUserByLogin } from "@/lib/db/queries";
 import { hashPassword } from "@/lib/password";
 
+async function defaultHeadId() {
+  const head = await queryOne(
+    `SELECT id FROM users WHERE role = 'HEAD' ORDER BY created_at ASC LIMIT 1`
+  );
+  return head ? String(head.id) : null;
+}
+
 export async function createDistributor(formData: FormData) {
-  await requireUser("HEAD");
+  const actor = await requireAdmin();
 
   const fullName = String(formData.get("full_name") || "").trim();
   const loginName = String(formData.get("login_name") || "").trim();
@@ -16,6 +23,7 @@ export async function createDistributor(formData: FormData) {
   const companyName = String(formData.get("company_name") || "").trim() || null;
   const address = String(formData.get("address") || "").trim() || null;
   const password = String(formData.get("password") || "");
+  const assignedHeadId = String(formData.get("head_id") || "").trim() || null;
 
   if (!fullName || !loginName || !password) {
     return { error: "Name, login name, and password are required." };
@@ -27,12 +35,22 @@ export async function createDistributor(formData: FormData) {
     return { error: "Login name already exists." };
   }
 
+  let headId: string | null =
+    actor.role === "HEAD" ? actor.id : assignedHeadId || (await defaultHeadId());
+
+  if (headId) {
+    const head = await findUserById(headId);
+    if (!head || head.role !== "HEAD") {
+      return { error: "Selected Head account is invalid." };
+    }
+  }
+
   const stamp = nowIso();
   await execute(
     `INSERT INTO users (
       id, login_name, password_hash, phone_number, full_name,
-      company_name, address, is_active, created_at, updated_at, role
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR')`,
+      company_name, address, is_active, created_at, updated_at, role, head_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR', ?)`,
     [
       newId(),
       loginName,
@@ -43,6 +61,7 @@ export async function createDistributor(formData: FormData) {
       address,
       stamp,
       stamp,
+      headId,
     ]
   );
 
@@ -52,7 +71,7 @@ export async function createDistributor(formData: FormData) {
 }
 
 export async function updateDistributor(formData: FormData) {
-  await requireUser("HEAD");
+  const actor = await requireAdmin();
   const id = String(formData.get("id") || "");
   const fullName = String(formData.get("full_name") || "").trim();
   const phone = String(formData.get("phone") || "").trim() || null;
@@ -66,6 +85,10 @@ export async function updateDistributor(formData: FormData) {
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
     return { error: "Dealer not found." };
+  }
+
+  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+    return { error: "You can only manage dealers under your Head account." };
   }
 
   await execute(
@@ -89,10 +112,14 @@ export async function updateDistributor(formData: FormData) {
 }
 
 export async function toggleDistributorActive(id: string, isActive: boolean) {
-  await requireUser("HEAD");
+  const actor = await requireAdmin();
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
     return { error: "Dealer not found." };
+  }
+
+  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+    return { error: "You can only manage dealers under your Head account." };
   }
 
   await execute(

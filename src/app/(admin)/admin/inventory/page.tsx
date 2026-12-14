@@ -1,5 +1,5 @@
 import { IndianRupee, Package } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHero } from "@/components/shared/page-hero";
@@ -28,7 +28,7 @@ export default async function InventoryPage({
 }: {
   searchParams: Promise<{ highlight?: string }>;
 }) {
-  await requireUser("HEAD");
+  await requireAdmin();
   const params = await searchParams;
   const products = await listProducts();
   const categories = await listCategories();

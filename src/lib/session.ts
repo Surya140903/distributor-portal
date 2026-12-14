@@ -5,6 +5,8 @@ import type { UserRole } from "@/lib/types";
 
 const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
+const VALID_ROLES: UserRole[] = ["ABOVE_HEAD", "HEAD", "DISTRIBUTOR"];
+
 export type SessionPayload = {
   userId: string;
   loginName: string;
@@ -15,6 +17,10 @@ function secretKey() {
   const secret =
     process.env.SESSION_SECRET || "riyaz-dev-session-secret-change-me";
   return new TextEncoder().encode(secret);
+}
+
+function isUserRole(value: unknown): value is UserRole {
+  return typeof value === "string" && VALID_ROLES.includes(value as UserRole);
 }
 
 export async function createSessionToken(payload: SessionPayload) {
@@ -31,7 +37,7 @@ export async function verifySessionToken(token: string) {
     if (
       typeof payload.userId !== "string" ||
       typeof payload.loginName !== "string" ||
-      (payload.role !== "HEAD" && payload.role !== "DISTRIBUTOR")
+      !isUserRole(payload.role)
     ) {
       return null;
     }
@@ -68,4 +74,3 @@ export async function getSession() {
   if (!token) return null;
   return verifySessionToken(token);
 }
-

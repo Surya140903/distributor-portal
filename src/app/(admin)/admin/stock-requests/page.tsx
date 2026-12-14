@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PackageSearch } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -22,7 +22,7 @@ const STATUS_LABELS = {
 } as const;
 
 export default async function AdminStockRequestsPage() {
-  await requireUser("HEAD");
+  await requireAdmin();
   const requests = await listStockRequests();
   const openCount = requests.filter((r) => r.status === "open").length;
 

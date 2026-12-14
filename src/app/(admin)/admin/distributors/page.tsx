@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import {
   CreateDistributorForm,
   DistributorRow,
@@ -15,8 +15,10 @@ import {
 import { formatINR } from "@/lib/utils";
 
 export default async function DistributorsPage() {
-  await requireUser("HEAD");
-  const distributors = await listDistributors();
+  const user = await requireAdmin();
+  const distributors = await listDistributors(
+    user.role === "HEAD" ? { headId: user.id } : undefined
+  );
   const totals = await distributorOrderTotals(distributors.map((d) => d.id));
   const activeCount = distributors.filter((d) => d.is_active).length;
 

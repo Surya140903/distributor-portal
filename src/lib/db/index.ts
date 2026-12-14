@@ -8,11 +8,12 @@ import {
 import fs from "fs";
 import path from "path";
 import { SCHEMA_SQL } from "@/lib/db/schema";
+import { DB_SCHEMA_VERSION, migrateDatabase } from "@/lib/db/migrate";
 
 type Executor = Client | Transaction;
 
-/** Bump when SCHEMA_SQL gains additive tables/indexes so existing processes re-apply. */
-const SCHEMA_VERSION = 2;
+/** Bump when SCHEMA_SQL / migrations change so existing processes re-apply. */
+const SCHEMA_VERSION = DB_SCHEMA_VERSION;
 
 const globalForDb = globalThis as unknown as {
   __riyazLibsql?: Client;
@@ -61,6 +62,8 @@ async function ensureSchema(client: Client) {
   for (const statement of statements) {
     await client.execute(statement);
   }
+
+  await migrateDatabase(client);
 
   globalForDb.__riyazSchemaReady = SCHEMA_VERSION;
 }

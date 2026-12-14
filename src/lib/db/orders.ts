@@ -34,8 +34,9 @@ export async function placeOrder(
 
     await execute(
       `INSERT INTO orders (
-        id, order_number, distributor_id, status, total_amount, notes, created_at, updated_at, stock_restored
-      ) VALUES (?, ?, ?, 'pending', 0, ?, ?, ?, 0)`,
+        id, order_number, distributor_id, status, total_amount, amount_paid, payment_status,
+        notes, created_at, updated_at, stock_restored
+      ) VALUES (?, ?, ?, 'pending', 0, 0, 'pending', ?, ?, ?, 0)`,
       [orderId, orderNumber, distributorId, notes || null, stamp, stamp]
     );
 
@@ -189,7 +190,7 @@ export async function updateOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
   actorId: string,
-  actorRole: "HEAD" | "DISTRIBUTOR"
+  actorRole: "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR"
 ) {
   await withTransaction(async () => {
     const order = await queryOne(`SELECT * FROM orders WHERE id = ?`, [
@@ -198,16 +199,17 @@ export async function updateOrderStatus(
     if (!order) throw new Error("Order not found");
 
     const status = String(order.status) as OrderStatus;
+    const isAdmin = actorRole === "HEAD" || actorRole === "ABOVE_HEAD";
 
-    if (newStatus === "cancelled" && actorRole !== "HEAD") {
+    if (newStatus === "cancelled" && !isAdmin) {
       if (String(order.distributor_id) !== actorId) {
         throw new Error("Not allowed");
       }
       if (status !== "pending") {
         throw new Error("Dealers can only cancel pending orders");
       }
-    } else if (actorRole !== "HEAD") {
-      throw new Error("Only Head can update order status");
+    } else if (!isAdmin) {
+      throw new Error("Only Head or Above Head Admin can update order status");
     }
 
     if (newStatus === "accepted" && status !== "pending") {
@@ -226,7 +228,7 @@ export async function updateOrderStatus(
       if (!["pending", "accepted"].includes(status)) {
         throw new Error("Order cannot be cancelled in current status");
       }
-      if (actorRole !== "HEAD" && status !== "pending") {
+      if (!isAdmin && status !== "pending") {
         throw new Error("Dealers can only cancel pending orders");
       }
     }

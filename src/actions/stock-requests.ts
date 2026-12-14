@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin, requireUser } from "@/lib/auth";
 import { execute } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { notifyHeads } from "@/lib/db/notifications";
@@ -60,7 +60,7 @@ export async function createStockRequest(formData: FormData) {
 }
 
 export async function closeStockRequest(id: string) {
-  await requireUser("HEAD");
+  await requireAdmin();
   await execute(
     `UPDATE stock_requests SET status = 'closed', closed_at = ? WHERE id = ?`,
     [nowIso(), id]

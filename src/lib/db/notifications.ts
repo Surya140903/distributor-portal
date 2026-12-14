@@ -26,7 +26,8 @@ export async function notifyHeads(
   metadata: Record<string, unknown> = {}
 ) {
   const heads = await queryAll(
-    `SELECT id FROM users WHERE role = 'HEAD' AND is_active = 1`
+    `SELECT id FROM users
+     WHERE role IN ('HEAD', 'ABOVE_HEAD') AND is_active = 1`
   );
   for (const h of heads) {
     await createNotification(String(h.id), type, title, body, metadata);

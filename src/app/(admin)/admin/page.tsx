@@ -6,7 +6,7 @@ import {
   Truck,
   Users,
 } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHero } from "@/components/shared/page-hero";
@@ -16,14 +16,24 @@ import {
   listOrders,
   listProducts,
 } from "@/lib/db/queries";
+import { getReceivablesSummary } from "@/lib/db/payments";
 import { formatDateTime, formatINR } from "@/lib/utils";
 
 export default async function AdminDashboardPage() {
-  await requireUser("HEAD");
+  const user = await requireAdmin();
+  const headScope = user.role === "HEAD" ? { headId: user.id } : undefined;
 
   const stats = await getAdminDashboardStats();
-  const recentOrders = (await listOrders()).slice(0, 8);
-  const pendingOrders = (await listOrders({ status: "pending" })).slice(0, 6);
+  const receivables = await getReceivablesSummary(headScope);
+  const recentOrders = (
+    await listOrders(user.role === "HEAD" ? { headId: user.id } : undefined)
+  ).slice(0, 8);
+  const pendingOrders = (
+    await listOrders({
+      status: "pending",
+      ...(user.role === "HEAD" ? { headId: user.id } : {}),
+    })
+  ).slice(0, 6);
   const lowStockItems = (await listProducts({ activeOnly: true })).filter(
     (p) => p.stock_qty <= p.low_stock_threshold
   );
@@ -142,6 +152,41 @@ export default async function AdminDashboardPage() {
             {stats.deliveredCount} completed orders
           </p>
         </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Link href="/admin/receivables">
+          <Card className="animate-rise list-row">
+            <p className="text-sm text-slate-500">Receivables · order value</p>
+            <p className="mt-2 text-2xl font-semibold text-teal-950">
+              {formatINR(receivables.totalOrderValue)}
+            </p>
+          </Card>
+        </Link>
+        <Link href="/admin/receivables">
+          <Card className="animate-rise-delay-1 list-row">
+            <p className="text-sm text-slate-500">Amount received</p>
+            <p className="mt-2 text-2xl font-semibold text-emerald-800">
+              {formatINR(receivables.totalReceived)}
+            </p>
+          </Card>
+        </Link>
+        <Link
+          href={
+            user.role === "ABOVE_HEAD" ? "/admin/payments" : "/admin/receivables"
+          }
+        >
+          <Card className="animate-rise-delay-2 list-row stat-tile-amber">
+            <p className="text-sm text-slate-500">Outstanding dues</p>
+            <p className="mt-2 text-2xl font-semibold text-amber-950">
+              {formatINR(receivables.totalOutstanding)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {receivables.pendingCount + receivables.partialCount} open
+              payment{receivables.pendingCount + receivables.partialCount === 1 ? "" : "s"}
+            </p>
+          </Card>
+        </Link>
       </div>
 
       {pendingOrders.length > 0 ? (

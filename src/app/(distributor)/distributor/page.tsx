@@ -12,13 +12,19 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHero } from "@/components/shared/page-hero";
 import { SectionHeader } from "@/components/shared/section-header";
 import { countUnread } from "@/lib/db/notifications";
+import { getDistributorPaymentStats } from "@/lib/db/payments";
 import { getDistributorDashboardStats } from "@/lib/db/queries";
 import { formatDateTime, formatINR } from "@/lib/utils";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
+import { orderBalanceDue } from "@/lib/types";
 
 export default async function DistributorOverviewPage() {
   const user = await requireUser("DISTRIBUTOR");
-  const stats = await getDistributorDashboardStats(user.id);
-  const unread = await countUnread(user.id);
+  const [stats, paymentStats, unread] = await Promise.all([
+    getDistributorDashboardStats(user.id),
+    getDistributorPaymentStats(user.id),
+    countUnread(user.id),
+  ]);
 
   const tiles = [
     {
@@ -29,11 +35,20 @@ export default async function DistributorOverviewPage() {
       tone: "stat-tile-amber",
     },
     {
-      label: "Delivered",
-      value: stats.deliveredOrders,
+      label: "Balance due",
+      value: formatINR(paymentStats.totalOutstanding),
+      href: "/distributor/orders",
+      icon: Store,
+      tone: "stat-tile-amber",
+      isText: true,
+    },
+    {
+      label: "Amount paid",
+      value: formatINR(paymentStats.totalReceived),
       href: "/distributor/orders",
       icon: ShoppingBag,
       tone: "",
+      isText: true,
     },
     {
       label: "Open stock asks",
@@ -41,14 +56,6 @@ export default async function DistributorOverviewPage() {
       href: "/distributor/stock-requests",
       icon: PackageSearch,
       tone: "",
-    },
-    {
-      label: "Lifetime value",
-      value: formatINR(stats.lifetimeValue),
-      href: "/distributor/orders",
-      icon: Store,
-      tone: "stat-tile-ink",
-      isText: true,
     },
   ];
 
@@ -164,11 +171,21 @@ export default async function DistributorOverviewPage() {
                       {formatDateTime(order.created_at)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="space-y-1 text-right">
                     <StatusBadge status={order.status} />
-                    <p className="mt-1 text-sm font-semibold text-slate-900">
+                    {!["rejected", "cancelled"].includes(order.status) ? (
+                      <div className="flex justify-end">
+                        <PaymentStatusBadge status={order.payment_status} />
+                      </div>
+                    ) : null}
+                    <p className="text-sm font-semibold text-slate-900">
                       {formatINR(order.total_amount)}
                     </p>
+                    {!["rejected", "cancelled"].includes(order.status) ? (
+                      <p className="text-xs text-amber-800">
+                        Due {formatINR(orderBalanceDue(order))}
+                      </p>
+                    ) : null}
                   </div>
                 </Link>
               ))

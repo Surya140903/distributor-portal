@@ -9,6 +9,7 @@ import {
   mapStockRequest,
   mapUser,
 } from "@/lib/db/mappers";
+import { listPaymentsForOrder } from "@/lib/db/payments";
 import type {
   Category,
   InventoryTransaction,
@@ -37,9 +38,25 @@ export async function findUserById(id: string): Promise<User | null> {
   return row ? mapUser(row) : null;
 }
 
-export async function listDistributors(): Promise<User[]> {
+export async function listDistributors(opts?: {
+  headId?: string;
+}): Promise<User[]> {
+  const rows = opts?.headId
+    ? await queryAll(
+        `SELECT * FROM users
+         WHERE role = 'DISTRIBUTOR' AND head_id = ?
+         ORDER BY created_at DESC`,
+        [opts.headId]
+      )
+    : await queryAll(
+        `SELECT * FROM users WHERE role = 'DISTRIBUTOR' ORDER BY created_at DESC`
+      );
+  return rows.map(mapUser);
+}
+
+export async function listHeads(): Promise<User[]> {
   const rows = await queryAll(
-    `SELECT * FROM users WHERE role = 'DISTRIBUTOR' ORDER BY created_at DESC`
+    `SELECT * FROM users WHERE role = 'HEAD' ORDER BY full_name ASC`
   );
   return rows.map(mapUser);
 }
@@ -75,7 +92,10 @@ export async function getProduct(id: string): Promise<Product | null> {
   return mapProduct(row, cat);
 }
 
-async function attachOrderExtras(row: Record<string, unknown>): Promise<Order> {
+async function attachOrderExtras(
+  row: Record<string, unknown>,
+  opts?: { includePayments?: boolean }
+): Promise<Order> {
   const items = (
     await queryAll(`SELECT * FROM order_items WHERE order_id = ?`, [
       String(row.id),
@@ -83,35 +103,50 @@ async function attachOrderExtras(row: Record<string, unknown>): Promise<Order> {
   ).map(mapOrderItem);
 
   const user = await findUserById(String(row.distributor_id));
+  const payments = opts?.includePayments
+    ? await listPaymentsForOrder(String(row.id))
+    : undefined;
+
   return mapOrder(row, {
     order_items: items,
     users: user,
     profiles: user,
+    payments,
   });
 }
 
 export async function listOrders(filters?: {
   status?: string;
   distributorId?: string;
+  headId?: string;
 }): Promise<Order[]> {
-  let sql = `SELECT * FROM orders WHERE 1=1`;
+  let sql = `SELECT o.* FROM orders o`;
   const params: string[] = [];
+  if (filters?.headId) {
+    sql += ` JOIN users d ON d.id = o.distributor_id`;
+  }
+  sql += ` WHERE 1=1`;
   if (filters?.status) {
-    sql += ` AND status = ?`;
+    sql += ` AND o.status = ?`;
     params.push(filters.status);
   }
   if (filters?.distributorId) {
-    sql += ` AND distributor_id = ?`;
+    sql += ` AND o.distributor_id = ?`;
     params.push(filters.distributorId);
   }
-  sql += ` ORDER BY created_at DESC`;
+  if (filters?.headId) {
+    sql += ` AND d.head_id = ?`;
+    params.push(filters.headId);
+  }
+  sql += ` ORDER BY o.created_at DESC`;
   const rows = await queryAll(sql, params);
-  return Promise.all(rows.map(attachOrderExtras));
+  return Promise.all(rows.map((row) => attachOrderExtras(row)));
 }
 
 export async function getOrder(
   id: string,
-  distributorId?: string
+  distributorId?: string,
+  opts?: { includePayments?: boolean }
 ): Promise<Order | null> {
   const row = distributorId
     ? await queryOne(
@@ -119,7 +154,11 @@ export async function getOrder(
         [id, distributorId]
       )
     : await queryOne(`SELECT * FROM orders WHERE id = ?`, [id]);
-  return row ? attachOrderExtras(row) : null;
+  return row
+    ? attachOrderExtras(row, {
+        includePayments: opts?.includePayments ?? true,
+      })
+    : null;
 }
 
 export async function listStockRequests(opts?: {

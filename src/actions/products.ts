@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { boolToInt, execute, queryAll, withTransaction } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { adjustProductStock } from "@/lib/db/inventory";
@@ -11,7 +11,7 @@ import type { PriceChangeFrequency, PriceChangeType } from "@/lib/types";
 import { formatINR } from "@/lib/utils";
 
 export async function upsertCategory(formData: FormData) {
-  await requireUser("HEAD");
+  await requireAdmin();
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
   const description = String(formData.get("description") || "").trim() || null;
@@ -44,7 +44,7 @@ async function saveImage(file: File | null) {
 }
 
 export async function upsertProduct(formData: FormData) {
-  const user = await requireUser("HEAD");
+  const user = await requireAdmin();
 
   const id = String(formData.get("id") || "");
   const name = String(formData.get("name") || "").trim();
@@ -156,7 +156,7 @@ export async function upsertProduct(formData: FormData) {
 }
 
 export async function restockProduct(formData: FormData) {
-  const user = await requireUser("HEAD");
+  const user = await requireAdmin();
   const productId = String(formData.get("product_id") || "");
   const quantity = Number(formData.get("quantity"));
   const note = String(formData.get("note") || "").trim() || null;
@@ -180,7 +180,7 @@ export async function restockProduct(formData: FormData) {
 }
 
 export async function toggleProductActive(productId: string, isActive: boolean) {
-  await requireUser("HEAD");
+  await requireAdmin();
   await execute(
     `UPDATE products SET is_active = ?, updated_at = ? WHERE id = ?`,
     [boolToInt(isActive), nowIso(), productId]
@@ -207,7 +207,7 @@ function computeNewPrice(
 }
 
 export async function applyPriceChanges(formData: FormData) {
-  const user = await requireUser("HEAD");
+  const user = await requireAdmin();
 
   const changeType = String(formData.get("change_type") || "") as PriceChangeType;
   const frequencyRaw = String(formData.get("frequency") || "adhoc");

@@ -1,17 +1,22 @@
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PaymentStatusBadge } from "@/components/ui/payment-status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHero } from "@/components/shared/page-hero";
 import { OrdersExportButton } from "@/components/admin/orders-export-button";
 import { listDistributors, listOrders } from "@/lib/db/queries";
 import { formatDateTime, formatINR } from "@/lib/utils";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/types";
+import {
+  ORDER_STATUS_LABELS,
+  orderBalanceDue,
+  type OrderStatus,
+} from "@/lib/types";
 
 export default async function AdminOrdersPage({
   searchParams,
@@ -22,12 +27,14 @@ export default async function AdminOrdersPage({
     q?: string;
   }>;
 }) {
-  await requireUser("HEAD");
+  const user = await requireAdmin();
   const params = await searchParams;
+  const headScope = user.role === "HEAD" ? { headId: user.id } : {};
 
   let filtered = await listOrders({
     status: params.status,
     distributorId: params.distributor,
+    ...headScope,
   });
 
   if (params.q) {
@@ -44,7 +51,9 @@ export default async function AdminOrdersPage({
     );
   }
 
-  const distributors = await listDistributors();
+  const distributors = await listDistributors(
+    user.role === "HEAD" ? { headId: user.id } : undefined
+  );
   const statuses: OrderStatus[] = [
     "pending",
     "accepted",
@@ -140,49 +149,67 @@ export default async function AdminOrdersPage({
                   <th className="px-4 py-3.5 font-medium">Date</th>
                   <th className="px-4 py-3.5 font-medium">Items</th>
                   <th className="px-4 py-3.5 font-medium">Total</th>
+                  <th className="px-4 py-3.5 font-medium">Payment</th>
                   <th className="px-4 py-3.5 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((order) => (
-                  <tr
-                    key={order.id}
-                    className={`border-t border-slate-100 transition hover:bg-teal-50/40 ${
-                      order.status === "pending" ? "bg-amber-50/40" : ""
-                    }`}
-                  >
-                    <td className="px-4 py-3.5">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="font-semibold text-teal-700 hover:text-teal-900"
-                      >
-                        {order.order_number}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium text-slate-900">
-                        {order.users?.full_name}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {order.users?.phone_number}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
-                      {formatDateTime(order.created_at)}
-                    </td>
-                    <td className="max-w-xs truncate px-4 py-3.5 text-slate-600">
-                      {order.order_items
-                        ?.map((i) => `${i.product_name} ×${i.quantity}`)
-                        .join(", ")}
-                    </td>
-                    <td className="px-4 py-3.5 font-semibold text-slate-900">
-                      {formatINR(order.total_amount)}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <StatusBadge status={order.status} />
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((order) => {
+                  const closed = ["rejected", "cancelled"].includes(
+                    order.status
+                  );
+                  return (
+                    <tr
+                      key={order.id}
+                      className={`border-t border-slate-100 transition hover:bg-teal-50/40 ${
+                        order.status === "pending" ? "bg-amber-50/40" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-3.5">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="font-semibold text-teal-700 hover:text-teal-900"
+                        >
+                          {order.order_number}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="font-medium text-slate-900">
+                          {order.users?.full_name}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {order.users?.phone_number}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">
+                        {formatDateTime(order.created_at)}
+                      </td>
+                      <td className="max-w-xs truncate px-4 py-3.5 text-slate-600">
+                        {order.order_items
+                          ?.map((i) => `${i.product_name} ×${i.quantity}`)
+                          .join(", ")}
+                      </td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-900">
+                        {formatINR(order.total_amount)}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        {closed ? (
+                          <span className="text-xs text-slate-400">—</span>
+                        ) : (
+                          <div className="space-y-1">
+                            <PaymentStatusBadge status={order.payment_status} />
+                            <p className="text-xs text-amber-800">
+                              Due {formatINR(orderBalanceDue(order))}
+                            </p>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <StatusBadge status={order.status} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

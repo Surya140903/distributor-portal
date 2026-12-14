@@ -1,6 +1,6 @@
 # Dealer Portal
 
-One shared login for **Riyaz (distributor / HEAD)** and **dealer** users. Free hosting: **Vercel + Turso**.
+Shared login for **Riyaz (Above Head Admin / Head)** and **dealer** users. Free hosting: **Vercel + Turso**.
 
 ## Quick start (local)
 
@@ -17,19 +17,31 @@ Without Turso env vars, the app uses a local SQLite file at `data/riyaz.db` via 
 
 | Role | Home | Focus |
 |---|---|---|
-| **Head** | `/admin` | Inventory, distributors, order fulfillment, stock requests |
-| **Distributor** | `/distributor` | Overview, catalog ordering, cart, own orders & stock asks |
+| **Above Head Admin** | `/admin` | Full ops + **payment confirmation**, system-wide receivables |
+| **Head** | `/admin` | Inventory, dealers under hierarchy, order fulfillment, receivables (read-only payments) |
+| **Dealer (Distributor)** | `/distributor` | Catalog ordering, cart, own orders, outstanding balances |
 
 ## Sample login credentials
 
 | Role | Login name | Password |
 |---|---|---|
-| Head / Riyaz (exactly one) | `head` | `Head@123` |
+| Above Head Admin / Riyaz | `abovehead` | `Above@123` |
+| Head | `head` | `Head@123` |
 | Dealer 1 | `dist1` | `Dist@123` |
 | Dealer 2 | `dist2` | `Dist@123` |
 | Dealer 3 | `dist3` | `Dist@123` |
 
 Set `NEXT_PUBLIC_HIDE_DEMO_CREDENTIALS=true` to hide the demo account box on the login page.
+
+## Payments workflow
+
+1. Dealer places an order → payment status starts as **Pending**, balance = order total.
+2. Dealer pays Riyaz offline (UPI / cash / bank).
+3. Riyaz signs in as **Above Head Admin** → **Payments**, selects the order, enters amount, confirms.
+4. System records the payment, updates amount paid / balance due, and sets status to **Partially Paid** or **Received**.
+5. Head and Above Head Admin monitor collections on **Receivables**. Dealers see balances on **My Orders**.
+
+Only **Above Head Admin** can confirm or change payment records. Heads and dealers have read-only payment visibility.
 
 ## Market price updates
 
@@ -65,7 +77,7 @@ Set these environment variables in the Vercel project:
 - `TURSO_AUTH_TOKEN` = token from `turso db tokens create …`
 - `SESSION_SECRET` = long random string
 
-First login seeds Head + 3 dealers + sample products automatically.
+First login seeds Above Head, Head, 3 dealers, and sample products automatically.
 
 ## Notes
 

@@ -1,1 +1,162 @@
-export const SCHEMA_SQL = "PRAGMA foreign_keys = ON;\n\nCREATE TABLE IF NOT EXISTS users (\n  id TEXT PRIMARY KEY,\n  login_name TEXT NOT NULL UNIQUE COLLATE NOCASE,\n  password_hash TEXT NOT NULL,\n  phone_number TEXT,\n  full_name TEXT NOT NULL,\n  company_name TEXT,\n  address TEXT,\n  is_active INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT NOT NULL DEFAULT (datetime('now')),\n  updated_at TEXT NOT NULL DEFAULT (datetime('now')),\n  role TEXT NOT NULL CHECK (role IN ('HEAD', 'DISTRIBUTOR'))\n);\n\n-- Exactly one HEAD user\nCREATE UNIQUE INDEX IF NOT EXISTS users_one_head\n  ON users (role) WHERE role = 'HEAD';\n\nCREATE TABLE IF NOT EXISTS categories (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL UNIQUE,\n  description TEXT,\n  created_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE TABLE IF NOT EXISTS products (\n  id TEXT PRIMARY KEY,\n  name TEXT NOT NULL,\n  description TEXT,\n  sku TEXT NOT NULL UNIQUE,\n  category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,\n  price REAL NOT NULL CHECK (price >= 0),\n  stock_qty INTEGER NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),\n  low_stock_threshold INTEGER NOT NULL DEFAULT 10 CHECK (low_stock_threshold >= 0),\n  image_path TEXT,\n  is_active INTEGER NOT NULL DEFAULT 1,\n  created_at TEXT NOT NULL DEFAULT (datetime('now')),\n  updated_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE TABLE IF NOT EXISTS price_changes (\n  id TEXT PRIMARY KEY,\n  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  old_price REAL NOT NULL CHECK (old_price >= 0),\n  new_price REAL NOT NULL CHECK (new_price >= 0),\n  change_type TEXT NOT NULL CHECK (change_type IN ('set','percent','amount')),\n  frequency TEXT CHECK (frequency IN ('weekly','monthly','adhoc')),\n  note TEXT,\n  actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,\n  created_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE TABLE IF NOT EXISTS orders (\n  id TEXT PRIMARY KEY,\n  order_number TEXT NOT NULL UNIQUE,\n  distributor_id TEXT NOT NULL REFERENCES users(id),\n  status TEXT NOT NULL DEFAULT 'pending'\n    CHECK (status IN ('pending','accepted','dispatched','delivered','rejected','cancelled')),\n  total_amount REAL NOT NULL DEFAULT 0 CHECK (total_amount >= 0),\n  notes TEXT,\n  created_at TEXT NOT NULL DEFAULT (datetime('now')),\n  updated_at TEXT NOT NULL DEFAULT (datetime('now')),\n  accepted_at TEXT,\n  dispatched_at TEXT,\n  delivered_at TEXT,\n  rejected_at TEXT,\n  cancelled_at TEXT,\n  cancelled_by TEXT REFERENCES users(id),\n  stock_restored INTEGER NOT NULL DEFAULT 0\n);\n\nCREATE TABLE IF NOT EXISTS order_items (\n  id TEXT PRIMARY KEY,\n  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,\n  product_id TEXT REFERENCES products(id) ON DELETE SET NULL,\n  product_name TEXT NOT NULL,\n  product_sku TEXT NOT NULL,\n  unit_price REAL NOT NULL CHECK (unit_price >= 0),\n  quantity INTEGER NOT NULL CHECK (quantity > 0),\n  line_total REAL NOT NULL CHECK (line_total >= 0)\n);\n\nCREATE TABLE IF NOT EXISTS inventory_transactions (\n  id TEXT PRIMARY KEY,\n  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  delta INTEGER NOT NULL,\n  reason TEXT NOT NULL\n    CHECK (reason IN ('restock','admin_adjust','order_reserve','order_restore','initial')),\n  order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,\n  actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,\n  note TEXT,\n  stock_after INTEGER NOT NULL,\n  created_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE TABLE IF NOT EXISTS stock_requests (\n  id TEXT PRIMARY KEY,\n  distributor_id TEXT NOT NULL REFERENCES users(id),\n  product_id TEXT NOT NULL REFERENCES products(id),\n  requested_qty INTEGER NOT NULL CHECK (requested_qty > 0),\n  available_qty_at_request INTEGER NOT NULL,\n  message TEXT,\n  status TEXT NOT NULL DEFAULT 'open'\n    CHECK (status IN ('open','fulfilled','closed')),\n  created_at TEXT NOT NULL DEFAULT (datetime('now')),\n  fulfilled_at TEXT,\n  closed_at TEXT\n);\n\nCREATE TABLE IF NOT EXISTS notifications (\n  id TEXT PRIMARY KEY,\n  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n  type TEXT NOT NULL,\n  title TEXT NOT NULL,\n  body TEXT NOT NULL,\n  metadata TEXT NOT NULL DEFAULT '{}',\n  read_at TEXT,\n  created_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE TABLE IF NOT EXISTS stock_alert_log (\n  id TEXT PRIMARY KEY,\n  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,\n  alert_type TEXT NOT NULL CHECK (alert_type IN ('low_stock','restock')),\n  threshold INTEGER,\n  stock_at_alert INTEGER NOT NULL,\n  created_at TEXT NOT NULL DEFAULT (datetime('now'))\n);\n\nCREATE INDEX IF NOT EXISTS idx_products_active ON products(is_active);\nCREATE INDEX IF NOT EXISTS idx_orders_distributor ON orders(distributor_id);\nCREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);\nCREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);\nCREATE INDEX IF NOT EXISTS idx_stock_requests_status ON stock_requests(status);\nCREATE INDEX IF NOT EXISTS idx_price_changes_product ON price_changes(product_id, created_at);\n" as const;
+export const SCHEMA_SQL = `
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  login_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  phone_number TEXT,
+  full_name TEXT NOT NULL,
+  company_name TEXT,
+  address TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  role TEXT NOT NULL CHECK (role IN ('ABOVE_HEAD', 'HEAD', 'DISTRIBUTOR')),
+  head_id TEXT REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head
+  ON users (role) WHERE role = 'ABOVE_HEAD';
+
+CREATE TABLE IF NOT EXISTS categories (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  description TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT,
+  sku TEXT NOT NULL UNIQUE,
+  category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+  price REAL NOT NULL CHECK (price >= 0),
+  stock_qty INTEGER NOT NULL DEFAULT 0 CHECK (stock_qty >= 0),
+  low_stock_threshold INTEGER NOT NULL DEFAULT 10 CHECK (low_stock_threshold >= 0),
+  image_path TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS price_changes (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  old_price REAL NOT NULL CHECK (old_price >= 0),
+  new_price REAL NOT NULL CHECK (new_price >= 0),
+  change_type TEXT NOT NULL CHECK (change_type IN ('set','percent','amount')),
+  frequency TEXT CHECK (frequency IN ('weekly','monthly','adhoc')),
+  note TEXT,
+  actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  order_number TEXT NOT NULL UNIQUE,
+  distributor_id TEXT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','accepted','dispatched','delivered','rejected','cancelled')),
+  total_amount REAL NOT NULL DEFAULT 0 CHECK (total_amount >= 0),
+  amount_paid REAL NOT NULL DEFAULT 0 CHECK (amount_paid >= 0),
+  payment_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (payment_status IN ('pending','partial','paid')),
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  accepted_at TEXT,
+  dispatched_at TEXT,
+  delivered_at TEXT,
+  rejected_at TEXT,
+  cancelled_at TEXT,
+  cancelled_by TEXT REFERENCES users(id),
+  stock_restored INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  product_id TEXT REFERENCES products(id) ON DELETE SET NULL,
+  product_name TEXT NOT NULL,
+  product_sku TEXT NOT NULL,
+  unit_price REAL NOT NULL CHECK (unit_price >= 0),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  line_total REAL NOT NULL CHECK (line_total >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  distributor_id TEXT NOT NULL REFERENCES users(id),
+  amount REAL NOT NULL CHECK (amount > 0),
+  note TEXT,
+  confirmed_by TEXT NOT NULL REFERENCES users(id),
+  confirmed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS inventory_transactions (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  delta INTEGER NOT NULL,
+  reason TEXT NOT NULL
+    CHECK (reason IN ('restock','admin_adjust','order_reserve','order_restore','initial')),
+  order_id TEXT REFERENCES orders(id) ON DELETE SET NULL,
+  actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  note TEXT,
+  stock_after INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS stock_requests (
+  id TEXT PRIMARY KEY,
+  distributor_id TEXT NOT NULL REFERENCES users(id),
+  product_id TEXT NOT NULL REFERENCES products(id),
+  requested_qty INTEGER NOT NULL CHECK (requested_qty > 0),
+  available_qty_at_request INTEGER NOT NULL,
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'open'
+    CHECK (status IN ('open','fulfilled','closed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  fulfilled_at TEXT,
+  closed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  metadata TEXT NOT NULL DEFAULT '{}',
+  read_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS stock_alert_log (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  alert_type TEXT NOT NULL CHECK (alert_type IN ('low_stock','restock')),
+  threshold INTEGER,
+  stock_at_alert INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS _schema_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_active ON products(is_active);
+CREATE INDEX IF NOT EXISTS idx_orders_distributor ON orders(distributor_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status);
+CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id, confirmed_at);
+CREATE INDEX IF NOT EXISTS idx_payments_distributor ON payments(distributor_id, confirmed_at);
+CREATE INDEX IF NOT EXISTS idx_users_head ON users(head_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_stock_requests_status ON stock_requests(status);
+CREATE INDEX IF NOT EXISTS idx_price_changes_product ON price_changes(product_id, created_at);
+` as const;

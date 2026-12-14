@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { CancelOrderButton } from "@/components/distributor/cancel-order-button";
+import { PaymentSummaryCard } from "@/components/shared/payment-summary-card";
 import { PageHero } from "@/components/shared/page-hero";
 import { getOrder } from "@/lib/db/queries";
 import { formatDateTime, formatINR } from "@/lib/utils";
@@ -39,7 +40,9 @@ export default async function DistributorOrderDetailPage({
         action={<StatusBadge status={order.status} />}
       />
 
-      {isTerminal ? (
+      {!isTerminal ? (
+        <PaymentSummaryCard order={order} payments={order.payments} />
+      ) : (
         <Card className="border-slate-200 bg-slate-50">
           <h2 className="font-semibold text-slate-900">Order closed</h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -52,7 +55,9 @@ export default async function DistributorOrderDetailPage({
             . Reserved stock was restored where applicable.
           </p>
         </Card>
-      ) : (
+      )}
+
+      {isTerminal ? null : (
         <Card>
           <h2 className="mb-4 font-semibold">Tracking</h2>
           <ol className="grid grid-cols-2 gap-3 md:grid-cols-4">

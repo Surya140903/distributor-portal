@@ -1,21 +1,36 @@
 import { Sidebar } from "@/components/shared/sidebar";
 import { MobileNav } from "@/components/shared/mobile-nav";
+import type { UserRole } from "@/lib/types";
 
 export function AppShell({
   role,
+  userRole,
   name,
   unread,
   children,
 }: {
   role: "admin" | "distributor";
+  userRole?: UserRole;
   name: string;
   unread: number;
   children: React.ReactNode;
 }) {
+  const portalLabel =
+    userRole === "ABOVE_HEAD"
+      ? "Above Head"
+      : role === "admin"
+        ? "Distributor"
+        : "Dealer";
+
   return (
     <div className="app-canvas flex min-h-screen">
       <div className="hidden md:fixed md:inset-y-0 md:flex md:w-72">
-        <Sidebar role={role} name={name} unread={unread} />
+        <Sidebar
+          role={role}
+          userRole={userRole}
+          name={name}
+          unread={unread}
+        />
       </div>
       <div className="flex min-h-screen flex-1 flex-col md:pl-72">
         <header className="sticky top-0 z-30 border-b border-white/60 bg-white/65 px-4 py-3.5 backdrop-blur-xl md:px-8">
@@ -24,7 +39,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <span className="hidden h-2 w-2 rounded-full bg-teal-500 sm:inline-block" />
                 <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">
-                  Riyaz · {role === "admin" ? "Distributor" : "Dealer"}
+                  Riyaz · {portalLabel}
                 </p>
               </div>
               <h2 className="mt-0.5 truncate text-lg font-semibold text-slate-900 md:text-xl">
@@ -45,7 +60,7 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-10">{children}</main>
       </div>
-      <MobileNav role={role} unread={unread} />
+      <MobileNav role={role} userRole={userRole} unread={unread} />
     </div>
   );
 }

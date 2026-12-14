@@ -63,27 +63,32 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   low_stock: "Low stock",
   restock: "Back in stock",
   price_change: "Price update",
+  payment_confirmed: "Payment confirmed",
 };
 
 export function notificationHref(
   type: string,
   metadata: Record<string, unknown>,
-  role: "HEAD" | "DISTRIBUTOR"
+  role: "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR"
 ): string | null {
   const orderId = metadata.order_id ? String(metadata.order_id) : null;
   const productId = metadata.product_id ? String(metadata.product_id) : null;
+  const isAdmin = role === "HEAD" || role === "ABOVE_HEAD";
 
   if (orderId) {
-    return role === "HEAD"
+    if (type === "payment_confirmed" && role === "DISTRIBUTOR") {
+      return `/distributor/orders/${orderId}`;
+    }
+    return isAdmin
       ? `/admin/orders/${orderId}`
       : `/distributor/orders/${orderId}`;
   }
   if (type === "stock_request" || type === "stock_request_fulfilled") {
-    return role === "HEAD"
+    return isAdmin
       ? "/admin/stock-requests"
       : "/distributor/stock-requests";
   }
-  if ((type === "low_stock" || type === "restock") && role === "HEAD") {
+  if ((type === "low_stock" || type === "restock") && isAdmin) {
     return productId
       ? `/admin/inventory?highlight=${productId}`
       : "/admin/inventory";
@@ -92,7 +97,10 @@ export function notificationHref(
     return "/distributor/catalog";
   }
   if (type === "price_change") {
-    return role === "HEAD" ? "/admin/inventory" : "/distributor/catalog";
+    return isAdmin ? "/admin/inventory" : "/distributor/catalog";
+  }
+  if (type === "payment_confirmed" && isAdmin) {
+    return "/admin/payments";
   }
   return null;
 }
