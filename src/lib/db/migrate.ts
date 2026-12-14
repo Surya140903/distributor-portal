@@ -11,19 +11,17 @@ async function tableExists(client: Client, table: string) {
   return rs.rows.length > 0;
 }
 
-function rowColumnName(row: Record<string, unknown>): string {
-  if (row.name != null) return String(row.name);
-  if (row.Name != null) return String(row.Name);
-  // PRAGMA table_info column order: cid, name, type, notnull, dflt_value, pk
-  if (row[1] != null) return String(row[1]);
-  return "";
-}
-
 async function columnExists(client: Client, table: string, column: string) {
-  const rs = await client.execute(`PRAGMA table_info(${table})`);
-  return rs.rows.some(
-    (row) => rowColumnName(row as Record<string, unknown>) === column
-  );
+  // Prefer a real SELECT — Turso/libSQL HTTP PRAGMA table_info can be unreliable.
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(column)) {
+    throw new Error(`Invalid identifier: ${table}.${column}`);
+  }
+  try {
+    await client.execute(`SELECT ${column} FROM ${table} LIMIT 0`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function getMeta(client: Client, key: string) {
