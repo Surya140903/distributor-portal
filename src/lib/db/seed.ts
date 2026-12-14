@@ -9,6 +9,7 @@ const SEED_USERS = [
     phone_number: "+919800000001",
     full_name: "Riyaz Above Head",
     role: "ABOVE_HEAD" as const,
+    is_above_head: true,
   },
   {
     login_name: "head",
@@ -16,6 +17,7 @@ const SEED_USERS = [
     phone_number: "+919876543210",
     full_name: "Riyaz Distributor",
     role: "HEAD" as const,
+    is_above_head: false,
   },
   {
     login_name: "dist1",
@@ -24,6 +26,7 @@ const SEED_USERS = [
     full_name: "Dealer One",
     company_name: "One Traders",
     role: "DISTRIBUTOR" as const,
+    is_above_head: false,
   },
   {
     login_name: "dist2",
@@ -32,6 +35,7 @@ const SEED_USERS = [
     full_name: "Dealer Two",
     company_name: "Two Supplies",
     role: "DISTRIBUTOR" as const,
+    is_above_head: false,
   },
   {
     login_name: "dist3",
@@ -40,47 +44,66 @@ const SEED_USERS = [
     full_name: "Dealer Three",
     company_name: "Three Mart",
     role: "DISTRIBUTOR" as const,
+    is_above_head: false,
   },
 ];
 
 async function ensureAboveHeadExists() {
-  const existing = await queryOne(
-    `SELECT id FROM users WHERE role = 'ABOVE_HEAD' LIMIT 1`
+  const existingFlag = await queryOne(
+    `SELECT id FROM users
+     WHERE is_above_head = 1 OR role = 'ABOVE_HEAD' OR login_name = 'abovehead' COLLATE NOCASE
+     LIMIT 1`
   );
-  if (existing) return;
-
-  const byLogin = await queryOne(
-    `SELECT id FROM users WHERE login_name = ? COLLATE NOCASE`,
-    ["abovehead"]
-  );
-  if (byLogin) {
-    await execute(`UPDATE users SET role = 'ABOVE_HEAD' WHERE id = ?`, [
-      String(byLogin.id),
-    ]);
+  if (existingFlag) {
+    await execute(
+      `UPDATE users SET is_above_head = 1
+       WHERE id = ? OR login_name = 'abovehead' COLLATE NOCASE OR role = 'ABOVE_HEAD'`,
+      [String(existingFlag.id)]
+    );
     return;
   }
 
   const stamp = nowIso();
-  await execute(
-    `INSERT INTO users (
-      id, login_name, password_hash, phone_number, full_name,
-      company_name, address, is_active, created_at, updated_at, role, head_id
-    ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'ABOVE_HEAD', NULL)`,
-    [
-      newId(),
-      "abovehead",
-      await hashPassword("Above@123"),
-      "+919800000001",
-      "Riyaz Above Head",
-      stamp,
-      stamp,
-    ]
-  );
+  const passwordHash = await hashPassword("Above@123");
+  const id = newId();
+
+  // Prefer ABOVE_HEAD role when the CHECK allows it; otherwise store as HEAD
+  // with is_above_head=1 (Turso legacy CHECK: HEAD | DISTRIBUTOR only).
+  try {
+    await execute(
+      `INSERT INTO users (
+        id, login_name, password_hash, phone_number, full_name,
+        company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
+      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'ABOVE_HEAD', NULL, 1)`,
+      [id, "abovehead", passwordHash, "+919800000001", "Riyaz Above Head", stamp, stamp]
+    );
+  } catch {
+    await execute(
+      `INSERT INTO users (
+        id, login_name, password_hash, phone_number, full_name,
+        company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
+      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'HEAD', NULL, 1)`,
+      [id, "abovehead", passwordHash, "+919800000001", "Riyaz Above Head", stamp, stamp]
+    );
+  }
+}
+
+async function safeEnsureAboveHead() {
+  try {
+    await ensureAboveHeadExists();
+  } catch (error) {
+    console.error(
+      "[seed] Above Head ensure skipped:",
+      error instanceof Error ? error.message : error
+    );
+  }
 }
 
 async function ensureDealerHeadsLinked() {
   const head = await queryOne(
-    `SELECT id FROM users WHERE role = 'HEAD' ORDER BY created_at ASC LIMIT 1`
+    `SELECT id FROM users
+     WHERE role = 'HEAD' AND COALESCE(is_above_head, 0) = 0
+     ORDER BY created_at ASC LIMIT 1`
   );
   if (!head) return;
   await execute(
@@ -117,36 +140,61 @@ export async function seedDatabase() {
       if (Number(existing?.c ?? 0) > 0) return { seeded: false as const };
 
       let headId: string | null = null;
-      const idByLogin = new Map<string, string>();
 
       for (const u of hashedUsers) {
         const id = newId();
-        idByLogin.set(u.login_name, id);
-        if (u.role === "HEAD") headId = id;
+        if (u.role === "HEAD" && !u.is_above_head) headId = id;
 
-        await execute(
-          `INSERT INTO users (
-            id, login_name, password_hash, phone_number, full_name,
-            company_name, address, is_active, created_at, updated_at, role, head_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            id,
-            u.login_name,
-            u.password_hash,
-            u.phone_number,
-            u.full_name,
-            "company_name" in u ? u.company_name ?? null : null,
-            null,
-            boolToInt(true),
-            stamp,
-            stamp,
-            u.role,
-            u.role === "DISTRIBUTOR" ? headId : null,
-          ]
-        );
+        let roleToInsert: string = u.role;
+        // Fresh DBs may still hit legacy CHECK in rare cases — fall back below.
+        try {
+          await execute(
+            `INSERT INTO users (
+              id, login_name, password_hash, phone_number, full_name,
+              company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              id,
+              u.login_name,
+              u.password_hash,
+              u.phone_number,
+              u.full_name,
+              "company_name" in u ? u.company_name ?? null : null,
+              null,
+              boolToInt(true),
+              stamp,
+              stamp,
+              roleToInsert,
+              u.role === "DISTRIBUTOR" ? headId : null,
+              boolToInt(u.is_above_head),
+            ]
+          );
+        } catch {
+          roleToInsert = u.role === "ABOVE_HEAD" ? "HEAD" : u.role;
+          await execute(
+            `INSERT INTO users (
+              id, login_name, password_hash, phone_number, full_name,
+              company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              id,
+              u.login_name,
+              u.password_hash,
+              u.phone_number,
+              u.full_name,
+              "company_name" in u ? u.company_name ?? null : null,
+              null,
+              boolToInt(true),
+              stamp,
+              stamp,
+              roleToInsert,
+              u.role === "DISTRIBUTOR" ? headId : null,
+              boolToInt(u.is_above_head),
+            ]
+          );
+        }
       }
 
-      // Link dealers after head id is known (in case insert order varies)
       if (headId) {
         await execute(
           `UPDATE users SET head_id = ? WHERE role = 'DISTRIBUTOR'`,
@@ -216,16 +264,26 @@ export async function seedDatabase() {
       return { seeded: true as const };
     });
 
-    // Existing DBs: ensure Above Head + dealer hierarchy without reseeding catalog
-    await ensureAboveHeadExists();
-    await ensureDealerHeadsLinked();
+    await safeEnsureAboveHead();
+    try {
+      await ensureDealerHeadsLinked();
+    } catch (error) {
+      console.error(
+        "[seed] dealer head link skipped:",
+        error instanceof Error ? error.message : error
+      );
+    }
 
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("UNIQUE")) {
-      await ensureAboveHeadExists();
-      await ensureDealerHeadsLinked();
+      await safeEnsureAboveHead();
+      try {
+        await ensureDealerHeadsLinked();
+      } catch {
+        // ignore
+      }
       return { seeded: false };
     }
     throw error;

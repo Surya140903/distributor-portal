@@ -20,7 +20,8 @@ export default async function AdminReceivablesPage() {
   const user = await requireAdmin();
   const scope =
     user.role === "HEAD" ? { headId: user.id } : undefined;
-  const isAboveHead = user.role === "ABOVE_HEAD";
+  const isAboveHead =
+    user.role === "ABOVE_HEAD" || Boolean(user.is_above_head);
 
   const [summary, dealers, outstanding, history, headRows] = await Promise.all([
     getReceivablesSummary(scope),

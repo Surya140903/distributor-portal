@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   role TEXT NOT NULL CHECK (role IN ('ABOVE_HEAD', 'HEAD', 'DISTRIBUTOR')),
-  head_id TEXT REFERENCES users(id) ON DELETE SET NULL
+  head_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  is_above_head INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head

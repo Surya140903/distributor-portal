@@ -28,6 +28,8 @@ export function mapUser(row: Row): User {
     updated_at: String(row.updated_at),
     role: row.role as User["role"],
     head_id: (row.head_id as string) || null,
+    is_above_head:
+      Boolean(row.is_above_head) || row.role === "ABOVE_HEAD",
   };
 }
 

@@ -71,57 +71,68 @@ async function rebuildUsersForRoles(client: Client) {
   // Prefer additive column first — works on Turso HTTP without table rebuild.
   await addColumnIfMissing(client, "users", "head_id", "TEXT");
 
-  // Expand role CHECK in one batch so Turso keeps foreign_keys=OFF for DROP.
+  // Expand role CHECK inside one write transaction so FK pragma sticks on Turso.
+  const tx = await client.transaction("write");
   try {
-    const statements = [
-      "PRAGMA foreign_keys = OFF",
-      `CREATE TABLE users_v3 (
-        id TEXT PRIMARY KEY,
-        login_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-        password_hash TEXT NOT NULL,
-        phone_number TEXT,
-        full_name TEXT NOT NULL,
-        company_name TEXT,
-        address TEXT,
-        is_active INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-        role TEXT NOT NULL CHECK (role IN ('ABOVE_HEAD', 'HEAD', 'DISTRIBUTOR')),
-        head_id TEXT
-      )`,
-      `INSERT INTO users_v3 (
-        id, login_name, password_hash, phone_number, full_name,
-        company_name, address, is_active, created_at, updated_at, role, head_id
-      )
-      SELECT
-        id, login_name, password_hash, phone_number, full_name,
-        company_name, address, is_active, created_at, updated_at, role, head_id
-      FROM users`,
-      "DROP TABLE users",
-      "ALTER TABLE users_v3 RENAME TO users",
-      "DROP INDEX IF EXISTS users_one_head",
-      `CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head
-        ON users (role) WHERE role = 'ABOVE_HEAD'`,
-      "CREATE INDEX IF NOT EXISTS idx_users_head ON users(head_id)",
-      "PRAGMA foreign_keys = ON",
-    ];
-
-    if (typeof client.batch === "function") {
-      await client.batch(
-        statements.map((sql) => ({ sql })),
-        "write"
-      );
-    } else {
-      for (const sql of statements) {
-        await client.execute(sql);
-      }
-    }
+    await tx.execute("PRAGMA foreign_keys = OFF");
+    await tx.execute(`CREATE TABLE users_v3 (
+      id TEXT PRIMARY KEY,
+      login_name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      phone_number TEXT,
+      full_name TEXT NOT NULL,
+      company_name TEXT,
+      address TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      role TEXT NOT NULL CHECK (role IN ('ABOVE_HEAD', 'HEAD', 'DISTRIBUTOR')),
+      head_id TEXT
+    )`);
+    await tx.execute(`INSERT INTO users_v3 (
+      id, login_name, password_hash, phone_number, full_name,
+      company_name, address, is_active, created_at, updated_at, role, head_id
+    )
+    SELECT
+      id, login_name, password_hash, phone_number, full_name,
+      company_name, address, is_active, created_at, updated_at, role, head_id
+    FROM users`);
+    await tx.execute("DROP TABLE users");
+    await tx.execute("ALTER TABLE users_v3 RENAME TO users");
+    await tx.execute("DROP INDEX IF EXISTS users_one_head");
+    await tx.execute(`CREATE UNIQUE INDEX IF NOT EXISTS users_one_above_head
+      ON users (role) WHERE role = 'ABOVE_HEAD'`);
+    await tx.execute("CREATE INDEX IF NOT EXISTS idx_users_head ON users(head_id)");
+    await tx.execute("PRAGMA foreign_keys = ON");
+    await tx.commit();
   } catch (error) {
+    try {
+      await tx.rollback();
+    } catch {
+      // ignore
+    }
     console.error(
       "[migrate] users rebuild skipped:",
       error instanceof Error ? error.message : error
     );
   }
+}
+
+async function ensureAboveHeadFlag(client: Client) {
+  if (!(await tableExists(client, "users"))) return;
+  await addColumnIfMissing(
+    client,
+    "users",
+    "is_above_head",
+    "INTEGER NOT NULL DEFAULT 0"
+  );
+  // Promote dedicated abovehead login even when role CHECK blocks ABOVE_HEAD.
+  await client.execute(`
+    UPDATE users
+    SET is_above_head = 1
+    WHERE login_name = 'abovehead' COLLATE NOCASE
+       OR role = 'ABOVE_HEAD'
+  `);
 }
 
 async function ensureOrderPaymentColumns(client: Client) {
@@ -210,6 +221,7 @@ export async function migrateDatabase(client: Client) {
     await ensureOrderPaymentColumns(client);
   }
   await ensurePaymentsTable(client);
+  await ensureAboveHeadFlag(client);
 
   const current = Number((await getMeta(client, "version")) || 0);
 

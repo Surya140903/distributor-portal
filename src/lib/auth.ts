@@ -34,7 +34,7 @@ export async function requireAdmin(): Promise<User> {
 /** Payment confirmation and mutation — Above Head Admin only. */
 export async function requireAboveHead(): Promise<User> {
   const user = await requireUser();
-  if (!isAboveHead(user.role)) {
+  if (!isAboveHead(user)) {
     redirect(homePathForRole(user.role));
   }
   return user;

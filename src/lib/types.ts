@@ -35,6 +35,11 @@ export interface User {
   role: UserRole;
   /** Owning Head for dealers; null for admin roles */
   head_id: string | null;
+  /**
+   * Turso-compatible Super Admin flag. Used when the legacy role CHECK
+   * cannot be rebuilt to include ABOVE_HEAD.
+   */
+  is_above_head: boolean;
 }
 
 /** @deprecated use User — kept as alias during UI migration */

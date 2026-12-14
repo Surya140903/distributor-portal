@@ -172,8 +172,10 @@ export default async function AdminDashboardPage() {
           </Card>
         </Link>
         <Link
-          href={
-            user.role === "ABOVE_HEAD" ? "/admin/payments" : "/admin/receivables"
+            href={
+            user.is_above_head || user.role === "ABOVE_HEAD"
+              ? "/admin/payments"
+              : "/admin/receivables"
           }
         >
           <Card className="animate-rise-delay-2 list-row stat-tile-amber">

@@ -130,7 +130,8 @@ export async function confirmPayment(input: {
   note?: string | null;
   actor: User;
 }) {
-  if (input.actor.role !== "ABOVE_HEAD") {
+  const { canConfirmPayments } = await import("@/lib/roles");
+  if (!canConfirmPayments(input.actor)) {
     throw new Error("Only Above Head Admin can confirm payments");
   }
 

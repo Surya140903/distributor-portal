@@ -49,8 +49,8 @@ export async function createDistributor(formData: FormData) {
   await execute(
     `INSERT INTO users (
       id, login_name, password_hash, phone_number, full_name,
-      company_name, address, is_active, created_at, updated_at, role, head_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR', ?)`,
+      company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'DISTRIBUTOR', ?, 0)`,
     [
       newId(),
       loginName,

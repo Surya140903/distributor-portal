@@ -5,18 +5,20 @@ import type { UserRole } from "@/lib/types";
 export function AppShell({
   role,
   userRole,
+  canManagePayments,
   name,
   unread,
   children,
 }: {
   role: "admin" | "distributor";
   userRole?: UserRole;
+  canManagePayments?: boolean;
   name: string;
   unread: number;
   children: React.ReactNode;
 }) {
   const portalLabel =
-    userRole === "ABOVE_HEAD"
+    canManagePayments || userRole === "ABOVE_HEAD"
       ? "Above Head"
       : role === "admin"
         ? "Distributor"
@@ -28,6 +30,7 @@ export function AppShell({
         <Sidebar
           role={role}
           userRole={userRole}
+          canManagePayments={canManagePayments}
           name={name}
           unread={unread}
         />
@@ -60,7 +63,12 @@ export function AppShell({
         </header>
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-10">{children}</main>
       </div>
-      <MobileNav role={role} userRole={userRole} unread={unread} />
+      <MobileNav
+        role={role}
+        userRole={userRole}
+        canManagePayments={canManagePayments}
+        unread={unread}
+      />
     </div>
   );
 }

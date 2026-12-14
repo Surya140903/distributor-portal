@@ -54,8 +54,13 @@ const paymentsNav: NavItem = {
   icon: Wallet,
 };
 
-export function getAdminNav(role: UserRole): NavItem[] {
-  if (role === "ABOVE_HEAD") {
+export function getAdminNav(
+  role: UserRole,
+  opts?: { canManagePayments?: boolean }
+): NavItem[] {
+  const canManagePayments =
+    opts?.canManagePayments ?? role === "ABOVE_HEAD";
+  if (canManagePayments) {
     const nav = [...adminBaseNav];
     // Insert Payments after Receivables
     const recvIdx = nav.findIndex((i) => i.href === "/admin/receivables");
@@ -92,13 +97,18 @@ export const distributorNav: NavItem[] = [
   },
 ];
 
-export function getAdminMobileNav(role: UserRole): NavItem[] {
-  const nav = getAdminNav(role);
+export function getAdminMobileNav(
+  role: UserRole,
+  opts?: { canManagePayments?: boolean }
+): NavItem[] {
+  const canManagePayments =
+    opts?.canManagePayments ?? role === "ABOVE_HEAD";
+  const nav = getAdminNav(role, { canManagePayments });
   return [
     nav[0],
     nav.find((i) => i.href === "/admin/orders")!,
     nav.find((i) => i.href === "/admin/receivables")!,
-    role === "ABOVE_HEAD"
+    canManagePayments
       ? nav.find((i) => i.href === "/admin/payments")!
       : nav.find((i) => i.href === "/admin/inventory")!,
     nav.find((i) => i.href === "/admin/notifications")!,

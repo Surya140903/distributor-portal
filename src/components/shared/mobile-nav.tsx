@@ -14,16 +14,18 @@ import type { UserRole } from "@/lib/types";
 export function MobileNav({
   role,
   userRole,
+  canManagePayments,
   unread = 0,
 }: {
   role: "admin" | "distributor";
   userRole?: UserRole;
+  canManagePayments?: boolean;
   unread?: number;
 }) {
   const pathname = usePathname();
   const items =
     role === "admin"
-      ? getAdminMobileNav(userRole ?? "HEAD")
+      ? getAdminMobileNav(userRole ?? "HEAD", { canManagePayments })
       : distributorMobileNav;
   const cart = useCartOptional();
 

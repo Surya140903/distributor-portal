@@ -16,23 +16,25 @@ import type { UserRole } from "@/lib/types";
 export function Sidebar({
   role,
   userRole,
+  canManagePayments,
   name,
   unread = 0,
 }: {
   role: "admin" | "distributor";
   userRole?: UserRole;
+  canManagePayments?: boolean;
   name: string;
   unread?: number;
 }) {
   const pathname = usePathname();
   const items =
     role === "admin"
-      ? getAdminNav(userRole ?? "HEAD")
+      ? getAdminNav(userRole ?? "HEAD", { canManagePayments })
       : distributorNav;
   const cart = useCartOptional();
 
   const deskTitle =
-    userRole === "ABOVE_HEAD"
+    canManagePayments || userRole === "ABOVE_HEAD"
       ? "Above Head Desk"
       : role === "admin"
         ? "Distributor Desk"
