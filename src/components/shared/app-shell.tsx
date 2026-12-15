@@ -19,7 +19,7 @@ export function AppShell({
 }) {
   const portalLabel =
     canManagePayments || userRole === "ABOVE_HEAD"
-      ? "Above Head"
+      ? "Admin"
       : role === "admin"
         ? "Distributor"
         : "Dealer";

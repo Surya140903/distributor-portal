@@ -17,16 +17,16 @@ Without Turso env vars, the app uses a local SQLite file at `data/riyaz.db` via 
 
 | Role | Home | Focus |
 |---|---|---|
-| **Above Head Admin** | `/admin` | Full ops + **payment confirmation**, system-wide receivables |
-| **Head** | `/admin` | Inventory, dealers under hierarchy, order fulfillment, receivables (read-only payments) |
-| **Dealer (Distributor)** | `/distributor` | Catalog ordering, cart, own orders, outstanding balances |
+| **Admin** | `/admin` | Full ops + **payment confirmation**, system-wide receivables |
+| **Distributor** | `/admin` | Inventory, dealers under hierarchy, order fulfillment, receivables (read-only payments) |
+| **Dealer** | `/distributor` | Catalog ordering, cart, own orders, outstanding balances |
 
 ## Login credentials
 
 | Role | Login name | Password |
 |---|---|---|
-| Above Head Admin | `riyazadmin` | `P@ssw0rd` |
-| Head | `riyaz` | `P@ssw0rd` |
+| Admin | `riyazadmin` | `P@ssw0rd` |
+| Distributor | `riyaz` | `P@ssw0rd` |
 | Dealer 1 | `dist1` | `Dist@123` |
 | Dealer 2 | `dist2` | `Dist@123` |
 | Dealer 3 | `dist3` | `Dist@123` |
@@ -36,16 +36,16 @@ Demo account hints are not shown on the login page.
 ## Payments workflow
 
 1. Dealer places an order → payment status starts as **Pending**, balance = order total.
-2. Dealer pays Head Office offline (UPI / cash / bank).
-3. Sign in as **Above Head Admin** → **Payments**, select the order, enter amount, confirm.
+2. Dealer pays offline (UPI / cash / bank).
+3. Sign in as **Admin** → **Payments**, select the order, enter amount, confirm.
 4. System records the payment, updates amount paid / balance due, and sets status to **Partially Paid** or **Received**.
-5. Head and Above Head Admin monitor collections on **Receivables**. Dealers see balances on **My Orders**.
+5. Distributor and Admin monitor collections on **Receivables**. Dealers see balances on **My Orders**.
 
-Only **Above Head Admin** can confirm or change payment records. Heads and dealers have read-only payment visibility.
+Only **Admin** can confirm or change payment records. Distributors and dealers have read-only payment visibility.
 
 ## Market price updates
 
-From **Inventory → Market price update**, Above Head Admin can raise or lower prices:
+From **Inventory → Market price update**, Admin can raise or lower prices:
 
 - **Weekly** or **monthly** market cycle (or one-off)
 - By **percent**, **fixed ₹ amount**, or **set exact price**

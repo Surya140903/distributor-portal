@@ -212,7 +212,7 @@ export default async function AdminPaymentsPage({
           Recent confirmation history
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Latest payments confirmed by Above Head Admin
+          Latest payments confirmed by Admin
         </p>
         {history.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">No payments confirmed yet.</p>

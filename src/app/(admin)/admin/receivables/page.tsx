@@ -44,7 +44,7 @@ export default async function AdminReceivablesPage() {
         subtitle={
           isAboveHead
             ? "System-wide order value, collections, and outstanding dealer balances."
-            : "Track collections and outstanding balances for dealers under your Head account."
+            : "Track collections and outstanding balances for dealers under your distributor account."
         }
         action={
           isAboveHead ? (
@@ -102,8 +102,8 @@ export default async function AdminReceivablesPage() {
       {isAboveHead && headRows.length > 0 ? (
         <Card className="animate-rise">
           <SectionHeader
-            title="Head-wise receivables"
-            description="Collections rolled up by Head hierarchy"
+            title="Distributor-wise receivables"
+            description="Collections rolled up by distributor hierarchy"
           />
           <div className="space-y-2.5">
             {headRows.map((row) => (

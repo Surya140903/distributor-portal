@@ -209,7 +209,7 @@ export async function updateOrderStatus(
         throw new Error("Dealers can only cancel pending orders");
       }
     } else if (!isAdmin) {
-      throw new Error("Only Head or Above Head Admin can update order status");
+      throw new Error("Only Admin or Distributor can update order status");
     }
 
     if (newStatus === "accepted" && status !== "pending") {

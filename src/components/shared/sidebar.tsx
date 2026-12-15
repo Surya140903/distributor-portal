@@ -35,7 +35,7 @@ export function Sidebar({
 
   const deskTitle =
     canManagePayments || userRole === "ABOVE_HEAD"
-      ? "Above Head Desk"
+      ? "Admin Desk"
       : role === "admin"
         ? "Distributor Desk"
         : "Dealer Portal";

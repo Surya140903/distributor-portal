@@ -11,7 +11,7 @@ const SEED_USERS = [
     login_name: ABOVE_LOGIN,
     password: ADMIN_PASSWORD,
     phone_number: "+919800000001",
-    full_name: "Above Head Admin",
+    full_name: "Admin",
     role: "ABOVE_HEAD" as const,
     is_above_head: true,
   },
@@ -19,7 +19,7 @@ const SEED_USERS = [
     login_name: HEAD_LOGIN,
     password: ADMIN_PASSWORD,
     phone_number: "+919876543210",
-    full_name: "Head Office",
+    full_name: "Distributor",
     role: "HEAD" as const,
     is_above_head: false,
   },
@@ -80,7 +80,7 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'ABOVE_HEAD', NULL, 1)`,
-      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
+      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Admin", stamp, stamp]
     );
   } catch {
     await execute(
@@ -88,7 +88,7 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'HEAD', NULL, 1)`,
-      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
+      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Admin", stamp, stamp]
     );
   }
 }
@@ -97,7 +97,7 @@ async function ensureAboveHeadExists() {
 async function syncCanonicalAdminCredentials() {
   const stamp = nowIso();
   const meta = await queryOne(
-    `SELECT value FROM _schema_meta WHERE key = 'admin_creds_v2'`
+    `SELECT value FROM _schema_meta WHERE key = 'admin_creds_v3'`
   );
   const alreadySynced = String(meta?.value ?? "") === "1";
   const passwordHash = alreadySynced
@@ -117,13 +117,13 @@ async function syncCanonicalAdminCredentials() {
   if (above) {
     const needsRename =
       String(above.login_name).toLowerCase() !== ABOVE_LOGIN;
-    if (needsRename || passwordHash) {
+    if (needsRename || passwordHash || !alreadySynced) {
       await execute(
         `UPDATE users
          SET login_name = ?,
              password_hash = COALESCE(?, password_hash),
              is_above_head = 1,
-             full_name = COALESCE(NULLIF(full_name, ''), 'Above Head Admin'),
+             full_name = 'Admin',
              updated_at = ?
          WHERE id = ?`,
         [ABOVE_LOGIN, passwordHash, stamp, String(above.id)]
@@ -143,12 +143,12 @@ async function syncCanonicalAdminCredentials() {
   );
   if (head) {
     const needsRename = String(head.login_name).toLowerCase() !== HEAD_LOGIN;
-    if (needsRename || passwordHash) {
+    if (needsRename || passwordHash || !alreadySynced) {
       await execute(
         `UPDATE users
          SET login_name = ?,
              password_hash = COALESCE(?, password_hash),
-             full_name = COALESCE(NULLIF(full_name, ''), 'Head Office'),
+             full_name = 'Distributor',
              updated_at = ?
          WHERE id = ?`,
         [HEAD_LOGIN, passwordHash, stamp, String(head.id)]
@@ -158,7 +158,7 @@ async function syncCanonicalAdminCredentials() {
 
   if (!alreadySynced) {
     await execute(
-      `INSERT INTO _schema_meta (key, value) VALUES ('admin_creds_v2', '1')
+      `INSERT INTO _schema_meta (key, value) VALUES ('admin_creds_v3', '1')
        ON CONFLICT(key) DO UPDATE SET value = '1'`
     );
   }

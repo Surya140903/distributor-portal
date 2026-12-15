@@ -132,7 +132,7 @@ export async function confirmPayment(input: {
 }) {
   const { canConfirmPayments } = await import("@/lib/roles");
   if (!canConfirmPayments(input.actor)) {
-    throw new Error("Only Above Head Admin can confirm payments");
+    throw new Error("Only Admin can confirm payments");
   }
 
   const amount = roundMoney(Number(input.amount));
