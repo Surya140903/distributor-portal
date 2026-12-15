@@ -34,7 +34,7 @@ export function OrdersExportButton({ orders }: { orders: Order[] }) {
           ]),
         ];
         downloadCsv(
-          `riyaz-orders-${new Date().toISOString().slice(0, 10)}.csv`,
+          `universal-pipes-orders-${new Date().toISOString().slice(0, 10)}.csv`,
           rows
         );
       }}

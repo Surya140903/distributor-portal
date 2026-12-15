@@ -48,12 +48,12 @@ export function Sidebar({
 
       <div className="relative border-b border-white/10 px-5 py-7">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 text-lg font-semibold text-white shadow-lg shadow-teal-950/50">
-            R
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-700 text-sm font-semibold text-white shadow-lg shadow-teal-950/50">
+            UP
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-[0.3em] text-teal-300/90">
-              Riyaz
+              Universal Pipes
             </p>
             <h1 className="text-xl font-semibold text-white">{deskTitle}</h1>
           </div>

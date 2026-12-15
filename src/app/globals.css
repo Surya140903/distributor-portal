@@ -304,6 +304,18 @@ h3 {
     linear-gradient(155deg, #022c22 0%, #0f766e 38%, #115e59 68%, #042f2e 100%);
 }
 
+.login-pipe-veil {
+  background:
+    linear-gradient(
+      105deg,
+      rgba(4, 21, 26, 0.92) 0%,
+      rgba(4, 21, 26, 0.78) 42%,
+      rgba(15, 118, 110, 0.45) 72%,
+      rgba(4, 21, 26, 0.55) 100%
+    ),
+    linear-gradient(to top, rgba(4, 21, 26, 0.75), transparent 45%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   .animate-rise-delay-1,

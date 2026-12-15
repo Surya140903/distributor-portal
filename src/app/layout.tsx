@@ -13,9 +13,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Riyaz Dealer Portal",
+  title: "Universal Pipes Dealer Portal · Pipes & Fittings",
   description:
-    "Dealer ordering portal for Riyaz distribution — inventory, catalog, and fulfillment.",
+    "Universal Pipes dealer portal for CPVC, uPVC, SWR, agri and plumbing fittings — inventory, catalog, and fulfillment.",
 };
 
 export default function RootLayout({

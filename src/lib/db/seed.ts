@@ -7,7 +7,7 @@ const SEED_USERS = [
     login_name: "abovehead",
     password: "Above@123",
     phone_number: "+919800000001",
-    full_name: "Riyaz Above Head",
+    full_name: "Above Head Admin",
     role: "ABOVE_HEAD" as const,
     is_above_head: true,
   },
@@ -15,7 +15,7 @@ const SEED_USERS = [
     login_name: "head",
     password: "Head@123",
     phone_number: "+919876543210",
-    full_name: "Riyaz Distributor",
+    full_name: "Head Office",
     role: "HEAD" as const,
     is_above_head: false,
   },
@@ -75,7 +75,7 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'ABOVE_HEAD', NULL, 1)`,
-      [id, "abovehead", passwordHash, "+919800000001", "Riyaz Above Head", stamp, stamp]
+      [id, "abovehead", passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
     );
   } catch {
     await execute(
@@ -83,9 +83,25 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'HEAD', NULL, 1)`,
-      [id, "abovehead", passwordHash, "+919800000001", "Riyaz Above Head", stamp, stamp]
+      [id, "abovehead", passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
     );
   }
+}
+
+/** Strip personal names from seeded demo accounts in existing DBs. */
+async function renameLegacyDemoNames() {
+  await execute(
+    `UPDATE users SET full_name = 'Above Head Admin', updated_at = ?
+     WHERE login_name = 'abovehead' COLLATE NOCASE
+       AND full_name LIKE '%Riyaz%'`,
+    [nowIso()]
+  );
+  await execute(
+    `UPDATE users SET full_name = 'Head Office', updated_at = ?
+     WHERE login_name = 'head' COLLATE NOCASE
+       AND full_name LIKE '%Riyaz%'`,
+    [nowIso()]
+  );
 }
 
 async function safeEnsureAboveHead() {
@@ -202,34 +218,62 @@ export async function seedDatabase() {
         );
       }
 
-      const catId = newId();
-      await execute(
-        `INSERT INTO categories (id, name, description, created_at)
-         VALUES (?, ?, ?, ?)`,
-        [catId, "General", "Default category", stamp]
-      );
+      const categories = [
+        {
+          name: "CPVC Gold",
+          description: "CPVC hot & cold water pipes and fittings",
+          image: "/brand/section-cpvc-hero.jpg",
+        },
+        {
+          name: "uPVC Gold",
+          description: "uPVC plumbing pipes and fittings",
+          image: "/brand/section-upvc.jpg",
+        },
+        {
+          name: "SWR",
+          description: "Soil, waste & rainwater drainage systems",
+          image: "/brand/section-swr.jpg",
+        },
+      ] as const;
+
+      const categoryIds: Record<string, string> = {};
+      for (const cat of categories) {
+        const id = newId();
+        categoryIds[cat.name] = id;
+        await execute(
+          `INSERT INTO categories (id, name, description, created_at)
+           VALUES (?, ?, ?, ?)`,
+          [id, cat.name, cat.description, stamp]
+        );
+      }
 
       const products = [
         {
-          name: "Premium Rice 25kg",
-          sku: "RICE-25",
-          price: 1450,
+          name: 'PIPE SDR 11 — 1/2"',
+          sku: "CPVC-PIPE-SDR-11-1-2",
+          category: "CPVC Gold",
+          price: 0,
           stock: 40,
-          description: "Long grain premium rice bag.",
+          description: "CPVC Gold pipe SDR 11 (Class 1), 1/2 inch.",
+          image: "/brand/section-cpvc-hero.jpg",
         },
         {
-          name: "Cooking Oil 5L",
-          sku: "OIL-5L",
-          price: 780,
+          name: 'ELBOW 90° — 1"',
+          sku: "CPVC-ELBOW-90-1",
+          category: "CPVC Gold",
+          price: 0,
           stock: 25,
-          description: "Refined sunflower cooking oil.",
+          description: "CPVC Gold elbow 90°, 1 inch.",
+          image: "/brand/section-cpvc-hero.jpg",
         },
         {
-          name: "Wheat Flour 10kg",
-          sku: "FLOUR-10",
-          price: 420,
+          name: 'COUPLER (SCH 80) — 2"',
+          sku: "UPVC-COUPLER-SCH80-2",
+          category: "uPVC Gold",
+          price: 0,
           stock: 8,
-          description: "Low stock sample for alert testing.",
+          description: "uPVC Gold coupler SCH 80, 2 inch — low stock sample.",
+          image: "/brand/section-upvc.jpg",
         },
       ];
 
@@ -239,16 +283,17 @@ export async function seedDatabase() {
           `INSERT INTO products (
             id, name, description, sku, category_id, price, stock_qty,
             low_stock_threshold, image_path, is_active, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           [
             id,
             p.name,
             p.description,
             p.sku,
-            catId,
+            categoryIds[p.category],
             p.price,
             p.stock,
             10,
+            p.image,
             stamp,
             stamp,
           ]
@@ -266,6 +311,14 @@ export async function seedDatabase() {
 
     await safeEnsureAboveHead();
     try {
+      await renameLegacyDemoNames();
+    } catch (error) {
+      console.error(
+        "[seed] demo name rename skipped:",
+        error instanceof Error ? error.message : error
+      );
+    }
+    try {
       await ensureDealerHeadsLinked();
     } catch (error) {
       console.error(
@@ -279,6 +332,11 @@ export async function seedDatabase() {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("UNIQUE")) {
       await safeEnsureAboveHead();
+      try {
+        await renameLegacyDemoNames();
+      } catch {
+        // ignore
+      }
       try {
         await ensureDealerHeadsLinked();
       } catch {

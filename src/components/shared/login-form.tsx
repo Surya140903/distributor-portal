@@ -34,7 +34,7 @@ export function LoginForm() {
           name="login_name"
           required
           autoComplete="username"
-          placeholder="abovehead, head, or dist1"
+          placeholder="your login name"
           className="rounded-xl border-slate-200 bg-white/90 py-2.5"
         />
       </div>

@@ -26,7 +26,7 @@ export default async function DistributorsPage() {
     <div className="space-y-8">
       <PageHero
         title="Dealers"
-        subtitle="Create dealer accounts, manage profiles, and review order totals. Riyaz distributes; dealers place orders here."
+        subtitle="Create dealer accounts, manage profiles, and review order totals. Head office distributes; dealers place orders here."
       />
 
       <div className="grid gap-4 sm:grid-cols-2">

@@ -42,7 +42,7 @@ export function AppShell({
               <div className="flex items-center gap-2">
                 <span className="hidden h-2 w-2 rounded-full bg-teal-500 sm:inline-block" />
                 <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">
-                  Riyaz · {portalLabel}
+                  Universal Pipes · {portalLabel}
                 </p>
               </div>
               <h2 className="mt-0.5 truncate text-lg font-semibold text-slate-900 md:text-xl">

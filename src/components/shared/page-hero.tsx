@@ -1,5 +1,5 @@
 export function PageHero({
-  eyebrow = "Riyaz",
+  eyebrow = "Universal Pipes",
   title,
   subtitle,
   action,

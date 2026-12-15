@@ -1,6 +1,6 @@
-# Dealer Portal
+# Universal Pipes Dealer Portal
 
-Shared login for **Riyaz (Above Head Admin / Head)** and **dealer** users. Free hosting: **Vercel + Turso**.
+Shared login for **Above Head Admin / Head** and **dealer** users. Free hosting: **Vercel + Turso**.
 
 ## Quick start (local)
 
@@ -25,7 +25,7 @@ Without Turso env vars, the app uses a local SQLite file at `data/riyaz.db` via 
 
 | Role | Login name | Password |
 |---|---|---|
-| Above Head Admin / Riyaz | `abovehead` | `Above@123` |
+| Above Head Admin | `abovehead` | `Above@123` |
 | Head | `head` | `Head@123` |
 | Dealer 1 | `dist1` | `Dist@123` |
 | Dealer 2 | `dist2` | `Dist@123` |
@@ -36,8 +36,8 @@ Set `NEXT_PUBLIC_HIDE_DEMO_CREDENTIALS=true` to hide the demo account box on the
 ## Payments workflow
 
 1. Dealer places an order → payment status starts as **Pending**, balance = order total.
-2. Dealer pays Riyaz offline (UPI / cash / bank).
-3. Riyaz signs in as **Above Head Admin** → **Payments**, selects the order, enters amount, confirms.
+2. Dealer pays Head Office offline (UPI / cash / bank).
+3. Sign in as **Above Head Admin** → **Payments**, select the order, enter amount, confirm.
 4. System records the payment, updates amount paid / balance due, and sets status to **Partially Paid** or **Received**.
 5. Head and Above Head Admin monitor collections on **Receivables**. Dealers see balances on **My Orders**.
 
@@ -45,7 +45,7 @@ Only **Above Head Admin** can confirm or change payment records. Heads and deale
 
 ## Market price updates
 
-From **Inventory → Market price update**, Riyaz can raise or lower prices:
+From **Inventory → Market price update**, Above Head Admin can raise or lower prices:
 
 - **Weekly** or **monthly** market cycle (or one-off)
 - By **percent**, **fixed ₹ amount**, or **set exact price**
