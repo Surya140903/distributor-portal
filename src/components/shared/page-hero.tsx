@@ -20,7 +20,7 @@ export function PageHero({
             <span className="accent-underline">{title}</span>
           </h1>
           {subtitle ? (
-            <p className="mt-3 max-w-xl text-sm text-teal-50/85 md:text-base">
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-teal-50/85 md:text-base">
               {subtitle}
             </p>
           ) : null}

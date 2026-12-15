@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  ArrowRight,
   Boxes,
   ClipboardList,
   PackageSearch,
@@ -38,6 +39,9 @@ export default async function AdminDashboardPage() {
     (p) => p.stock_qty <= p.low_stock_threshold
   );
 
+  const openPayments =
+    receivables.pendingCount + receivables.partialCount;
+
   const primaryStats = [
     {
       label: "Active products",
@@ -73,14 +77,15 @@ export default async function AdminDashboardPage() {
     <div className="space-y-8">
       <PageHero
         title="Dashboard"
-        subtitle="Inventory health, distributor activity, and orders that need your eye — all in one place."
+        subtitle="Inventory health, dealer activity, and orders that need your eye — all in one place."
         action={
           stats.pendingCount > 0 ? (
             <Link
               href="/admin/orders?status=pending"
-              className="inline-flex items-center rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition hover:bg-amber-200"
+              className="btn-press inline-flex items-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-black/10 transition hover:bg-amber-200"
             >
               {stats.pendingCount} pending · Review
+              <ArrowRight className="h-4 w-4" />
             </Link>
           ) : null
         }
@@ -90,9 +95,9 @@ export default async function AdminDashboardPage() {
         {primaryStats.map((stat, i) => {
           const Icon = stat.icon;
           return (
-            <Link key={stat.label} href={stat.href}>
+            <Link key={stat.label} href={stat.href} className="block">
               <Card
-                className={`stat-tile ${stat.tone} ${
+                className={`stat-tile h-full ${stat.tone} ${
                   i === 1
                     ? "animate-rise-delay-1"
                     : i === 2
@@ -102,14 +107,14 @@ export default async function AdminDashboardPage() {
                         : "animate-rise"
                 }`}
               >
-                <div className="relative z-10 flex items-start justify-between">
+                <div className="relative z-10 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm text-slate-500">{stat.label}</p>
-                    <p className="mt-2 text-4xl font-semibold text-teal-950">
+                    <p className="mt-2 text-4xl font-semibold tracking-tight text-teal-950">
                       {stat.value}
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
                     <Icon className="h-5 w-5" />
                   </span>
                 </div>
@@ -122,7 +127,7 @@ export default async function AdminDashboardPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="animate-rise">
           <p className="text-sm text-slate-500">Pending order value</p>
-          <p className="mt-2 text-2xl font-semibold text-amber-800">
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-amber-800">
             {formatINR(stats.pendingValue)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -130,22 +135,24 @@ export default async function AdminDashboardPage() {
           </p>
         </Card>
         <Card className="animate-rise-delay-1">
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm text-slate-500">In fulfillment</p>
-              <p className="mt-2 text-2xl font-semibold text-teal-950">
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-teal-950">
                 {stats.inPipeline}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 Accepted + dispatched
               </p>
             </div>
-            <Truck className="h-5 w-5 text-teal-600" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+              <Truck className="h-5 w-5" />
+            </span>
           </div>
         </Card>
         <Card className="animate-rise-delay-2">
           <p className="text-sm text-slate-500">Delivered value</p>
-          <p className="mt-2 text-2xl font-semibold text-emerald-800">
+          <p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-800">
             {formatINR(stats.fulfilledValue)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -155,37 +162,37 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <Link href="/admin/receivables">
-          <Card className="animate-rise list-row">
+        <Link href="/admin/receivables" className="block">
+          <Card className="list-row animate-rise h-full">
             <p className="text-sm text-slate-500">Receivables · order value</p>
-            <p className="mt-2 text-2xl font-semibold text-teal-950">
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-teal-950">
               {formatINR(receivables.totalOrderValue)}
             </p>
           </Card>
         </Link>
-        <Link href="/admin/receivables">
-          <Card className="animate-rise-delay-1 list-row">
+        <Link href="/admin/receivables" className="block">
+          <Card className="list-row animate-rise-delay-1 h-full">
             <p className="text-sm text-slate-500">Amount received</p>
-            <p className="mt-2 text-2xl font-semibold text-emerald-800">
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-800">
               {formatINR(receivables.totalReceived)}
             </p>
           </Card>
         </Link>
         <Link
-            href={
+          href={
             user.is_above_head || user.role === "ABOVE_HEAD"
               ? "/admin/payments"
               : "/admin/receivables"
           }
+          className="block"
         >
-          <Card className="animate-rise-delay-2 list-row stat-tile-amber">
+          <Card className="list-row animate-rise-delay-2 stat-tile-amber h-full">
             <p className="text-sm text-slate-500">Outstanding dues</p>
-            <p className="mt-2 text-2xl font-semibold text-amber-950">
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-amber-950">
               {formatINR(receivables.totalOutstanding)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {receivables.pendingCount + receivables.partialCount} open
-              payment{receivables.pendingCount + receivables.partialCount === 1 ? "" : "s"}
+              {openPayments} open payment{openPayments === 1 ? "" : "s"}
             </p>
           </Card>
         </Link>
@@ -199,7 +206,7 @@ export default async function AdminDashboardPage() {
             action={
               <Link
                 href="/admin/orders?status=pending"
-                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+                className="text-sm font-medium text-teal-700 transition hover:text-teal-900"
               >
                 See all pending
               </Link>
@@ -212,7 +219,7 @@ export default async function AdminDashboardPage() {
                 href={`/admin/orders/${order.id}`}
                 className="list-row flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-white/90 px-3.5 py-3"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-medium text-slate-900">
                     {order.order_number}
                   </p>
@@ -228,8 +235,9 @@ export default async function AdminDashboardPage() {
                   <p className="font-semibold text-slate-900">
                     {formatINR(order.total_amount)}
                   </p>
-                  <span className="rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm">
                     Review
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Link>
@@ -245,7 +253,7 @@ export default async function AdminDashboardPage() {
             action={
               <Link
                 href="/admin/orders"
-                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+                className="text-sm font-medium text-teal-700 transition hover:text-teal-900"
               >
                 View all
               </Link>
@@ -253,15 +261,17 @@ export default async function AdminDashboardPage() {
           />
           <div className="space-y-2.5">
             {recentOrders.length === 0 ? (
-              <p className="text-sm text-slate-500">No orders yet.</p>
+              <p className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+                No orders yet.
+              </p>
             ) : (
               recentOrders.map((order) => (
                 <Link
                   key={order.id}
                   href={`/admin/orders/${order.id}`}
-                  className="list-row flex items-center justify-between rounded-2xl border border-slate-100 px-3.5 py-3"
+                  className="list-row flex items-center justify-between gap-3 rounded-2xl border border-slate-100 px-3.5 py-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-slate-900">
                       {order.order_number}
                     </p>
@@ -270,7 +280,7 @@ export default async function AdminDashboardPage() {
                       {formatDateTime(order.created_at)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="shrink-0 text-right">
                     <StatusBadge status={order.status} />
                     <p className="mt-1 text-sm font-semibold text-slate-900">
                       {formatINR(order.total_amount)}
@@ -293,7 +303,7 @@ export default async function AdminDashboardPage() {
             action={
               <Link
                 href="/admin/inventory"
-                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+                className="text-sm font-medium text-teal-700 transition hover:text-teal-900"
               >
                 Manage
               </Link>
@@ -312,13 +322,17 @@ export default async function AdminDashboardPage() {
                 <Link
                   key={product.id}
                   href={`/admin/inventory?highlight=${product.id}`}
-                  className="list-row flex items-center justify-between rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50/40 px-3.5 py-3"
+                  className="list-row flex items-center justify-between gap-3 rounded-2xl border border-amber-100 bg-gradient-to-r from-amber-50 to-orange-50/40 px-3.5 py-3"
                 >
-                  <div>
-                    <p className="font-medium text-slate-900">{product.name}</p>
-                    <p className="text-xs text-slate-500">{product.sku}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-900">
+                      {product.name}
+                    </p>
+                    <p className="font-mono text-xs text-slate-500">
+                      {product.sku}
+                    </p>
                   </div>
-                  <p className="rounded-xl bg-amber-200/70 px-2.5 py-1 text-sm font-bold text-amber-950">
+                  <p className="shrink-0 rounded-xl bg-amber-200/70 px-2.5 py-1 text-sm font-bold text-amber-950">
                     {product.stock_qty} left
                   </p>
                 </Link>

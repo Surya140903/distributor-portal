@@ -1,16 +1,20 @@
 import Link from "next/link";
 import {
+  ArrowRight,
   Bell,
   ClipboardList,
   PackageSearch,
   ShoppingBag,
+  ShoppingCart,
   Store,
+  Wallet,
 } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PageHero } from "@/components/shared/page-hero";
 import { SectionHeader } from "@/components/shared/section-header";
+import { EmptyState } from "@/components/shared/empty-state";
 import { countUnread } from "@/lib/db/notifications";
 import { getDistributorPaymentStats } from "@/lib/db/payments";
 import { getDistributorDashboardStats } from "@/lib/db/queries";
@@ -38,7 +42,7 @@ export default async function DistributorOverviewPage() {
       label: "Balance due",
       value: formatINR(paymentStats.totalOutstanding),
       href: "/distributor/orders",
-      icon: Store,
+      icon: Wallet,
       tone: "stat-tile-amber",
       isText: true,
     },
@@ -46,7 +50,7 @@ export default async function DistributorOverviewPage() {
       label: "Amount paid",
       value: formatINR(paymentStats.totalReceived),
       href: "/distributor/orders",
-      icon: ShoppingBag,
+      icon: Store,
       tone: "",
       isText: true,
     },
@@ -59,6 +63,27 @@ export default async function DistributorOverviewPage() {
     },
   ];
 
+  const quickActions = [
+    {
+      href: "/distributor/catalog",
+      title: "Browse products",
+      detail: "Add items and place a new order",
+      icon: ShoppingBag,
+    },
+    {
+      href: "/distributor/cart",
+      title: "Review cart",
+      detail: "Check quantities before checkout",
+      icon: ShoppingCart,
+    },
+    {
+      href: "/distributor/stock-requests",
+      title: "Stock requests",
+      detail: "Track asks when inventory is short",
+      icon: PackageSearch,
+    },
+  ];
+
   return (
     <div className="space-y-8">
       <PageHero
@@ -67,20 +92,21 @@ export default async function DistributorOverviewPage() {
         action={
           <Link
             href="/distributor/catalog"
-            className="inline-flex items-center rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25"
+            className="btn-press inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25"
           >
             Browse catalog
+            <ArrowRight className="h-4 w-4" />
           </Link>
         }
       />
 
       {unread > 0 ? (
-        <Link href="/distributor/notifications">
-          <Card className="list-row flex items-center gap-3 border-amber-200 bg-gradient-to-r from-amber-50 to-white">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-800">
+        <Link href="/distributor/notifications" className="block">
+          <Card className="list-row flex items-center gap-3 border-amber-200/90 bg-gradient-to-r from-amber-50 to-white">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-800 shadow-inner">
               <Bell className="h-5 w-5" />
             </span>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-semibold text-slate-900">
                 {unread} unread notification{unread === 1 ? "" : "s"}
               </p>
@@ -88,6 +114,7 @@ export default async function DistributorOverviewPage() {
                 Order updates and restock alerts are waiting.
               </p>
             </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-amber-700/70" />
           </Card>
         </Link>
       ) : null}
@@ -96,9 +123,9 @@ export default async function DistributorOverviewPage() {
         {tiles.map((tile, i) => {
           const Icon = tile.icon;
           return (
-            <Link key={tile.label} href={tile.href}>
+            <Link key={tile.label} href={tile.href} className="block">
               <Card
-                className={`stat-tile ${tile.tone} ${
+                className={`stat-tile h-full ${tile.tone} ${
                   i === 1
                     ? "animate-rise-delay-1"
                     : i === 2
@@ -108,18 +135,18 @@ export default async function DistributorOverviewPage() {
                         : "animate-rise"
                 }`}
               >
-                <div className="relative z-10 flex items-start justify-between">
-                  <div>
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-sm text-slate-500">{tile.label}</p>
                     <p
-                      className={`mt-2 font-semibold text-teal-950 ${
-                        tile.isText ? "text-2xl" : "text-4xl"
+                      className={`mt-2 font-semibold tracking-tight text-teal-950 ${
+                        tile.isText ? "truncate text-2xl" : "text-4xl"
                       }`}
                     >
                       {tile.value}
                     </p>
                   </div>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
                     <Icon className="h-5 w-5" />
                   </span>
                 </div>
@@ -136,7 +163,7 @@ export default async function DistributorOverviewPage() {
             action={
               <Link
                 href="/distributor/orders"
-                className="text-sm font-medium text-teal-700 hover:text-teal-900"
+                className="text-sm font-medium text-teal-700 transition hover:text-teal-900"
               >
                 View all
               </Link>
@@ -144,26 +171,27 @@ export default async function DistributorOverviewPage() {
           />
           <div className="space-y-2.5">
             {stats.recentOrders.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center">
-                <p className="font-medium text-slate-800">No orders yet</p>
-                <p className="mt-1 text-sm text-slate-500">
-                  Start from the product catalog.
-                </p>
-                <Link
-                  href="/distributor/catalog"
-                  className="mt-3 inline-block text-sm font-semibold text-teal-700"
-                >
-                  Open catalog →
-                </Link>
-              </div>
+              <EmptyState
+                className="border-0 bg-transparent py-8 shadow-none"
+                title="No orders yet"
+                description="Start from the product catalog."
+                action={
+                  <Link
+                    href="/distributor/catalog"
+                    className="text-sm font-semibold text-teal-700 hover:text-teal-900"
+                  >
+                    Open catalog →
+                  </Link>
+                }
+              />
             ) : (
               stats.recentOrders.map((order) => (
                 <Link
                   key={order.id}
                   href={`/distributor/orders/${order.id}`}
-                  className="list-row flex items-center justify-between rounded-2xl border border-slate-100 px-3.5 py-3"
+                  className="list-row flex items-center justify-between gap-3 rounded-2xl border border-slate-100 px-3.5 py-3"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-medium text-slate-900">
                       {order.order_number}
                     </p>
@@ -171,7 +199,7 @@ export default async function DistributorOverviewPage() {
                       {formatDateTime(order.created_at)}
                     </p>
                   </div>
-                  <div className="space-y-1 text-right">
+                  <div className="shrink-0 space-y-1 text-right">
                     <StatusBadge status={order.status} />
                     {!["rejected", "cancelled"].includes(order.status) ? (
                       <div className="flex justify-end">
@@ -195,33 +223,28 @@ export default async function DistributorOverviewPage() {
 
         <Card className="animate-rise-delay-1">
           <SectionHeader title="Quick actions" />
-          <div className="grid gap-3">
-            {[
-              {
-                href: "/distributor/catalog",
-                title: "Browse products",
-                detail: "Add items and place a new order",
-              },
-              {
-                href: "/distributor/cart",
-                title: "Review cart",
-                detail: "Check quantities before checkout",
-              },
-              {
-                href: "/distributor/stock-requests",
-                title: "Stock requests",
-                detail: "Track asks when inventory is short",
-              },
-            ].map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="list-row rounded-2xl border border-slate-100 px-4 py-3.5"
-              >
-                <p className="font-semibold text-slate-900">{action.title}</p>
-                <p className="mt-0.5 text-sm text-slate-500">{action.detail}</p>
-              </Link>
-            ))}
+          <div className="grid gap-2.5">
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              return (
+                <Link
+                  key={action.href}
+                  href={action.href}
+                  className="list-row group flex items-center gap-3 rounded-2xl border border-slate-100 px-4 py-3.5"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 transition group-hover:bg-teal-100">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-slate-900">{action.title}</p>
+                    <p className="mt-0.5 text-sm text-slate-500">
+                      {action.detail}
+                    </p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-teal-700" />
+                </Link>
+              );
+            })}
           </div>
         </Card>
       </div>
