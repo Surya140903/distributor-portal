@@ -128,11 +128,11 @@ async function ensureAboveHeadFlag(client: Client) {
     "is_above_head",
     "INTEGER NOT NULL DEFAULT 0"
   );
-  // Promote dedicated abovehead login even when role CHECK blocks ABOVE_HEAD.
+  // Promote dedicated Above Head login even when role CHECK blocks ABOVE_HEAD.
   await client.execute(`
     UPDATE users
     SET is_above_head = 1
-    WHERE login_name = 'abovehead' COLLATE NOCASE
+    WHERE login_name IN ('riyazadmin', 'abovehead') COLLATE NOCASE
        OR role = 'ABOVE_HEAD'
   `);
 }

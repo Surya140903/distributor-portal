@@ -21,17 +21,17 @@ Without Turso env vars, the app uses a local SQLite file at `data/riyaz.db` via 
 | **Head** | `/admin` | Inventory, dealers under hierarchy, order fulfillment, receivables (read-only payments) |
 | **Dealer (Distributor)** | `/distributor` | Catalog ordering, cart, own orders, outstanding balances |
 
-## Sample login credentials
+## Login credentials
 
 | Role | Login name | Password |
 |---|---|---|
-| Above Head Admin | `abovehead` | `Above@123` |
-| Head | `head` | `Head@123` |
+| Above Head Admin | `riyazadmin` | `P@ssw0rd` |
+| Head | `riyaz` | `P@ssw0rd` |
 | Dealer 1 | `dist1` | `Dist@123` |
 | Dealer 2 | `dist2` | `Dist@123` |
 | Dealer 3 | `dist3` | `Dist@123` |
 
-Set `NEXT_PUBLIC_HIDE_DEMO_CREDENTIALS=true` to hide the demo account box on the login page.
+Demo account hints are not shown on the login page.
 
 ## Payments workflow
 

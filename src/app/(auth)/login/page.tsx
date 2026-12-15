@@ -12,7 +12,6 @@ export default async function LoginPage({
 }) {
   await ensureSeeded();
   const params = await searchParams;
-  const showDemo = process.env.NEXT_PUBLIC_HIDE_DEMO_CREDENTIALS !== "true";
 
   return (
     <div className="relative flex min-h-screen overflow-hidden bg-[#031014]">
@@ -108,41 +107,6 @@ export default async function LoginPage({
                 <LoginForm />
               </Suspense>
             </div>
-
-            {showDemo ? (
-              <details className="login-demo mt-6 group">
-                <summary className="cursor-pointer list-none text-xs font-semibold text-teal-800 outline-none transition hover:text-teal-950 [&::-webkit-details-marker]:hidden">
-                  <span className="inline-flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-teal-100 text-[10px] text-teal-700 transition group-open:rotate-90">
-                      ›
-                    </span>
-                    Demo accounts
-                  </span>
-                </summary>
-                <div className="mt-3 space-y-2 rounded-xl border border-teal-100/90 bg-gradient-to-br from-teal-50/90 to-amber-50/50 px-3.5 py-3 text-xs text-teal-950">
-                  {(
-                    [
-                      ["Above Head", "abovehead", "Above@123"],
-                      ["Head", "head", "Head@123"],
-                      ["Dealer", "dist1", "Dist@123"],
-                    ] as const
-                  ).map(([role, user, pass]) => (
-                    <p key={role} className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                      <span className="min-w-[5.5rem] font-semibold text-teal-900">
-                        {role}
-                      </span>
-                      <code className="rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-[11px] text-slate-800 shadow-sm">
-                        {user}
-                      </code>
-                      <span className="text-teal-600/70">/</span>
-                      <code className="rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-[11px] text-slate-800 shadow-sm">
-                        {pass}
-                      </code>
-                    </p>
-                  ))}
-                </div>
-              </details>
-            ) : null}
           </div>
 
           <p className="mt-5 text-center text-[11px] tracking-wide text-teal-100/55">

@@ -2,18 +2,22 @@ import { boolToInt, execute, queryOne, withTransaction } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { hashPassword } from "@/lib/password";
 
+const ABOVE_LOGIN = "riyazadmin";
+const HEAD_LOGIN = "riyaz";
+const ADMIN_PASSWORD = "P@ssw0rd";
+
 const SEED_USERS = [
   {
-    login_name: "abovehead",
-    password: "Above@123",
+    login_name: ABOVE_LOGIN,
+    password: ADMIN_PASSWORD,
     phone_number: "+919800000001",
     full_name: "Above Head Admin",
     role: "ABOVE_HEAD" as const,
     is_above_head: true,
   },
   {
-    login_name: "head",
-    password: "Head@123",
+    login_name: HEAD_LOGIN,
+    password: ADMIN_PASSWORD,
     phone_number: "+919876543210",
     full_name: "Head Office",
     role: "HEAD" as const,
@@ -51,20 +55,21 @@ const SEED_USERS = [
 async function ensureAboveHeadExists() {
   const existingFlag = await queryOne(
     `SELECT id FROM users
-     WHERE is_above_head = 1 OR role = 'ABOVE_HEAD' OR login_name = 'abovehead' COLLATE NOCASE
+     WHERE is_above_head = 1 OR role = 'ABOVE_HEAD'
+        OR lower(login_name) IN ('riyazadmin', 'abovehead')
      LIMIT 1`
   );
   if (existingFlag) {
     await execute(
       `UPDATE users SET is_above_head = 1
-       WHERE id = ? OR login_name = 'abovehead' COLLATE NOCASE OR role = 'ABOVE_HEAD'`,
+       WHERE id = ? OR lower(login_name) IN ('riyazadmin', 'abovehead') OR role = 'ABOVE_HEAD'`,
       [String(existingFlag.id)]
     );
     return;
   }
 
   const stamp = nowIso();
-  const passwordHash = await hashPassword("Above@123");
+  const passwordHash = await hashPassword(ADMIN_PASSWORD);
   const id = newId();
 
   // Prefer ABOVE_HEAD role when the CHECK allows it; otherwise store as HEAD
@@ -75,7 +80,7 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'ABOVE_HEAD', NULL, 1)`,
-      [id, "abovehead", passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
+      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
     );
   } catch {
     await execute(
@@ -83,25 +88,80 @@ async function ensureAboveHeadExists() {
         id, login_name, password_hash, phone_number, full_name,
         company_name, address, is_active, created_at, updated_at, role, head_id, is_above_head
       ) VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, ?, ?, 'HEAD', NULL, 1)`,
-      [id, "abovehead", passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
+      [id, ABOVE_LOGIN, passwordHash, "+919800000001", "Above Head Admin", stamp, stamp]
     );
   }
 }
 
-/** Strip personal names from seeded demo accounts in existing DBs. */
-async function renameLegacyDemoNames() {
-  await execute(
-    `UPDATE users SET full_name = 'Above Head Admin', updated_at = ?
-     WHERE login_name = 'abovehead' COLLATE NOCASE
-       AND full_name LIKE '%Riyaz%'`,
-    [nowIso()]
+/** Rename legacy admin logins and rotate passwords once on existing DBs. */
+async function syncCanonicalAdminCredentials() {
+  const stamp = nowIso();
+  const meta = await queryOne(
+    `SELECT value FROM _schema_meta WHERE key = 'admin_creds_v2'`
   );
-  await execute(
-    `UPDATE users SET full_name = 'Head Office', updated_at = ?
-     WHERE login_name = 'head' COLLATE NOCASE
-       AND full_name LIKE '%Riyaz%'`,
-    [nowIso()]
+  const alreadySynced = String(meta?.value ?? "") === "1";
+  const passwordHash = alreadySynced
+    ? null
+    : await hashPassword(ADMIN_PASSWORD);
+
+  const above = await queryOne(
+    `SELECT id, login_name FROM users
+     WHERE is_above_head = 1 OR role = 'ABOVE_HEAD'
+        OR lower(login_name) IN ('riyazadmin', 'abovehead')
+     ORDER BY CASE lower(login_name)
+       WHEN 'riyazadmin' THEN 0
+       WHEN 'abovehead' THEN 1
+       ELSE 2 END
+     LIMIT 1`
   );
+  if (above) {
+    const needsRename =
+      String(above.login_name).toLowerCase() !== ABOVE_LOGIN;
+    if (needsRename || passwordHash) {
+      await execute(
+        `UPDATE users
+         SET login_name = ?,
+             password_hash = COALESCE(?, password_hash),
+             is_above_head = 1,
+             full_name = COALESCE(NULLIF(full_name, ''), 'Above Head Admin'),
+             updated_at = ?
+         WHERE id = ?`,
+        [ABOVE_LOGIN, passwordHash, stamp, String(above.id)]
+      );
+    }
+  }
+
+  const head = await queryOne(
+    `SELECT id, login_name FROM users
+     WHERE role = 'HEAD' AND COALESCE(is_above_head, 0) = 0
+       AND lower(login_name) IN ('riyaz', 'head')
+     ORDER BY CASE lower(login_name)
+       WHEN 'riyaz' THEN 0
+       WHEN 'head' THEN 1
+       ELSE 2 END
+     LIMIT 1`
+  );
+  if (head) {
+    const needsRename = String(head.login_name).toLowerCase() !== HEAD_LOGIN;
+    if (needsRename || passwordHash) {
+      await execute(
+        `UPDATE users
+         SET login_name = ?,
+             password_hash = COALESCE(?, password_hash),
+             full_name = COALESCE(NULLIF(full_name, ''), 'Head Office'),
+             updated_at = ?
+         WHERE id = ?`,
+        [HEAD_LOGIN, passwordHash, stamp, String(head.id)]
+      );
+    }
+  }
+
+  if (!alreadySynced) {
+    await execute(
+      `INSERT INTO _schema_meta (key, value) VALUES ('admin_creds_v2', '1')
+       ON CONFLICT(key) DO UPDATE SET value = '1'`
+    );
+  }
 }
 
 async function safeEnsureAboveHead() {
@@ -311,10 +371,10 @@ export async function seedDatabase() {
 
     await safeEnsureAboveHead();
     try {
-      await renameLegacyDemoNames();
+      await syncCanonicalAdminCredentials();
     } catch (error) {
       console.error(
-        "[seed] demo name rename skipped:",
+        "[seed] admin credential sync skipped:",
         error instanceof Error ? error.message : error
       );
     }
@@ -333,7 +393,7 @@ export async function seedDatabase() {
     if (message.includes("UNIQUE")) {
       await safeEnsureAboveHead();
       try {
-        await renameLegacyDemoNames();
+        await syncCanonicalAdminCredentials();
       } catch {
         // ignore
       }

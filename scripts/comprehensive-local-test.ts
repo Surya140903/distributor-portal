@@ -151,8 +151,8 @@ async function main() {
   }
 
   // ---------- A. Authentication ----------
-  const above = await assertLogin("T01", "abovehead", "Above@123", "ABOVE_HEAD");
-  const head = await assertLogin("T02", "head", "Head@123", "HEAD");
+  const above = await assertLogin("T01", "riyazadmin", "P@ssw0rd", "ABOVE_HEAD");
+  const head = await assertLogin("T02", "riyaz", "P@ssw0rd", "HEAD");
   const dist = await assertLogin("T03", "dist1", "Dist@123", "DISTRIBUTOR");
 
   {
@@ -193,7 +193,7 @@ async function main() {
     ] as const;
 
     const roleCookies = [
-      { name: "abovehead", cookie: aboveCookie, kind: "above" as const },
+      { name: "riyazadmin", cookie: aboveCookie, kind: "above" as const },
       { name: "head", cookie: headCookie, kind: "admin" as const },
       { name: "dist1", cookie: distCookie, kind: "dist" as const },
     ];
@@ -1030,8 +1030,8 @@ async function main() {
 
     // Logout / login simulation: new cookies, same data
     const dist2 = await findUserByLogin("dist1");
-    const head2 = await findUserByLogin("head");
-    const above2 = await findUserByLogin("abovehead");
+    const head2 = await findUserByLogin("riyaz");
+    const above2 = await findUserByLogin("riyazadmin");
     if (dist2 && head2 && above2) {
       const c1 = await mintCookie(dist2);
       const c2 = await mintCookie(head2);
