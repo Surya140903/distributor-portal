@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { upsertCategory } from "@/actions/products";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIMITS } from "@/lib/validation";
 
 export function CategoryForm() {
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,13 @@ export function CategoryForm() {
         });
       }}
     >
-      <Input name="name" required placeholder="New category name" className="max-w-xs" />
+      <Input
+        name="name"
+        required
+        maxLength={LIMITS.categoryName}
+        placeholder="New category name"
+        className="max-w-xs"
+      />
       <Button type="submit" variant="outline" disabled={pending}>
         Add category
       </Button>

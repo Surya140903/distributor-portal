@@ -10,6 +10,7 @@ import { PageHero } from "@/components/shared/page-hero";
 import { Card } from "@/components/ui/card";
 import {
   distributorOrderTotals,
+  distributorsWithoutHistory,
   listDistributors,
 } from "@/lib/db/queries";
 import { formatINR } from "@/lib/utils";
@@ -19,7 +20,11 @@ export default async function DistributorsPage() {
   const distributors = await listDistributors(
     user.role === "HEAD" ? { headId: user.id } : undefined
   );
-  const totals = await distributorOrderTotals(distributors.map((d) => d.id));
+  const ids = distributors.map((d) => d.id);
+  const [totals, deletableIds] = await Promise.all([
+    distributorOrderTotals(ids),
+    distributorsWithoutHistory(ids),
+  ]);
   const activeCount = distributors.filter((d) => d.is_active).length;
 
   return (
@@ -50,13 +55,16 @@ export default async function DistributorsPage() {
         {distributors.length === 0 ? (
           <EmptyState
             title="No dealers yet"
-            description="Create the first dealer account above."
+            description="Create the first dealer account with Add dealer."
             icon={Users}
           />
         ) : (
           distributors.map((d) => (
             <div key={d.id} className="space-y-2">
-              <DistributorRow distributor={d} />
+              <DistributorRow
+                distributor={d}
+                canDelete={deletableIds.has(d.id)}
+              />
               <div className="flex items-center justify-between px-2 text-sm text-slate-600">
                 <span>
                   Lifetime order value:{" "}

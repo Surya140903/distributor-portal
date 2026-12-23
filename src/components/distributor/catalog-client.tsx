@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { PackageSearch, Search, ShoppingCart, X } from "lucide-react";
 import { ProductImage } from "@/components/shared/product-image";
 import { EmptyState } from "@/components/shared/empty-state";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/components/distributor/cart-context";
 import { StockRequestForm } from "@/components/distributor/stock-request-form";
@@ -117,33 +117,18 @@ export function CatalogClient({
         </div>
       ) : null}
 
-      {requestFor ? (
-        <Card className="animate-pop border-teal-200/90 bg-gradient-to-br from-white to-teal-50/60">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700">
-                Stock request
-              </p>
-              <h3 className="mt-1 text-lg font-semibold text-slate-900">
-                {requestFor.name}
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Available now:{" "}
-                <span className="font-semibold text-slate-800">
-                  {requestFor.stock_qty}
-                </span>
-                . This does not place an order or reserve inventory.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              className="shrink-0"
-              onClick={() => setRequestFor(null)}
-            >
-              Close
-            </Button>
-          </div>
+      <Dialog
+        open={!!requestFor}
+        onClose={() => setRequestFor(null)}
+        title={requestFor ? `Request ${requestFor.name}` : "Stock request"}
+        description={
+          requestFor
+            ? `Available now: ${requestFor.stock_qty}. This does not place an order or reserve inventory.`
+            : undefined
+        }
+        size="sm"
+      >
+        {requestFor ? (
           <StockRequestForm
             productId={requestFor.id}
             onDone={() => {
@@ -151,8 +136,8 @@ export function CatalogClient({
               setMessage("Stock request submitted to Head/Admin.");
             }}
           />
-        </Card>
-      ) : null}
+        ) : null}
+      </Dialog>
 
       {filtered.length === 0 ? (
         <EmptyState

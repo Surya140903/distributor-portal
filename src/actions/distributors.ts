@@ -6,6 +6,11 @@ import { boolToInt, execute, queryOne } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { findUserById, findUserByLogin } from "@/lib/db/queries";
 import { hashPassword } from "@/lib/password";
+import {
+  createDistributorSchema,
+  parseOrError,
+  updateDistributorSchema,
+} from "@/lib/validation";
 
 async function defaultHeadId() {
   const head = await queryOne(
@@ -17,20 +22,27 @@ async function defaultHeadId() {
 export async function createDistributor(formData: FormData) {
   const actor = await requireAdmin();
 
-  const fullName = String(formData.get("full_name") || "").trim();
-  const loginName = String(formData.get("login_name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim() || null;
-  const companyName = String(formData.get("company_name") || "").trim() || null;
-  const address = String(formData.get("address") || "").trim() || null;
-  const password = String(formData.get("password") || "");
-  const assignedHeadId = String(formData.get("head_id") || "").trim() || null;
+  const parsed = parseOrError(createDistributorSchema, {
+    full_name: String(formData.get("full_name") || ""),
+    login_name: String(formData.get("login_name") || ""),
+    phone: String(formData.get("phone") || ""),
+    company_name: String(formData.get("company_name") || ""),
+    address: String(formData.get("address") || ""),
+    password: String(formData.get("password") || ""),
+    head_id: String(formData.get("head_id") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!fullName || !loginName || !password) {
-    return { error: "Name, login name, and password are required." };
-  }
-  if (password.length < 6) {
-    return { error: "Password must be at least 6 characters." };
-  }
+  const {
+    full_name: fullName,
+    login_name: loginName,
+    phone,
+    company_name: companyName,
+    address,
+    password,
+    head_id: assignedHeadId,
+  } = parsed.data;
+
   if (await findUserByLogin(loginName)) {
     return { error: "Login name already exists." };
   }
@@ -72,15 +84,26 @@ export async function createDistributor(formData: FormData) {
 
 export async function updateDistributor(formData: FormData) {
   const actor = await requireAdmin();
-  const id = String(formData.get("id") || "");
-  const fullName = String(formData.get("full_name") || "").trim();
-  const phone = String(formData.get("phone") || "").trim() || null;
-  const companyName = String(formData.get("company_name") || "").trim() || null;
-  const address = String(formData.get("address") || "").trim() || null;
+
+  const parsed = parseOrError(updateDistributorSchema, {
+    id: String(formData.get("id") || ""),
+    full_name: String(formData.get("full_name") || ""),
+    phone: String(formData.get("phone") || ""),
+    company_name: String(formData.get("company_name") || ""),
+    address: String(formData.get("address") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const {
+    id,
+    full_name: fullName,
+    phone,
+    company_name: companyName,
+    address,
+  } = parsed.data;
+
   const isActive =
     formData.get("is_active") === "on" || formData.get("is_active") === "true";
-
-  if (!id || !fullName) return { error: "Dealer id and name are required." };
 
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
@@ -113,6 +136,8 @@ export async function updateDistributor(formData: FormData) {
 
 export async function toggleDistributorActive(id: string, isActive: boolean) {
   const actor = await requireAdmin();
+  if (!id?.trim()) return { error: "Dealer id is required." };
+
   const existing = await findUserById(id);
   if (!existing || existing.role !== "DISTRIBUTOR") {
     return { error: "Dealer not found." };
@@ -128,5 +153,64 @@ export async function toggleDistributorActive(id: string, isActive: boolean) {
   );
 
   revalidatePath("/admin/distributors");
+  return { success: true };
+}
+
+export async function deleteDistributor(id: string) {
+  const actor = await requireAdmin();
+  if (!id?.trim()) return { error: "Dealer id is required." };
+
+  const existing = await findUserById(id);
+  if (!existing || existing.role !== "DISTRIBUTOR") {
+    return { error: "Dealer not found." };
+  }
+
+  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+    return { error: "You can only manage dealers under your Head account." };
+  }
+
+  if (existing.is_active) {
+    return {
+      error:
+        "Deactivate the dealer first. Delete is only available when inactive.",
+    };
+  }
+
+  const [orders, stockRequests, payments] = await Promise.all([
+    queryOne(`SELECT COUNT(*) AS c FROM orders WHERE distributor_id = ?`, [id]),
+    queryOne(
+      `SELECT COUNT(*) AS c FROM stock_requests WHERE distributor_id = ?`,
+      [id]
+    ),
+    queryOne(
+      `SELECT COUNT(*) AS c FROM payments WHERE distributor_id = ?`,
+      [id]
+    ),
+  ]);
+
+  if (
+    Number(orders?.c ?? 0) > 0 ||
+    Number(stockRequests?.c ?? 0) > 0 ||
+    Number(payments?.c ?? 0) > 0
+  ) {
+    return {
+      error:
+        "This dealer has orders or history, so it cannot be deleted. Keep the account deactivated.",
+    };
+  }
+
+  // Clear nullable self-references, then remove notifications + user.
+  await execute(
+    `UPDATE inventory_transactions SET actor_id = NULL WHERE actor_id = ?`,
+    [id]
+  );
+  await execute(`UPDATE orders SET cancelled_by = NULL WHERE cancelled_by = ?`, [
+    id,
+  ]);
+  await execute(`DELETE FROM notifications WHERE user_id = ?`, [id]);
+  await execute(`DELETE FROM users WHERE id = ? AND role = 'DISTRIBUTOR'`, [id]);
+
+  revalidatePath("/admin/distributors");
+  revalidatePath("/admin");
   return { success: true };
 }

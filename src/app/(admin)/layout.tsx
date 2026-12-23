@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/auth";
 import { AppShell } from "@/components/shared/app-shell";
-import { countUnread } from "@/lib/db/notifications";
+import { countUnread, listNotifications } from "@/lib/db/notifications";
 import { isAboveHead } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,10 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const user = await requireAdmin();
-  const unread = await countUnread(user.id);
+  const [unread, notifications] = await Promise.all([
+    countUnread(user.id),
+    listNotifications(user.id, 8),
+  ]);
 
   return (
     <AppShell
@@ -20,6 +23,7 @@ export default async function AdminLayout({
       canManagePayments={isAboveHead(user)}
       name={user.full_name}
       unread={unread}
+      notifications={notifications}
     >
       {children}
     </AppShell>

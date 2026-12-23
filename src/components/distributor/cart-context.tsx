@@ -50,7 +50,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (item: Omit<CartItem, "quantity">, quantity = 1) => {
-      if (quantity <= 0) return { ok: false, error: "Quantity must be positive." };
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        return { ok: false, error: "Quantity must be a positive whole number." };
+      }
       if (quantity > item.stockQty) {
         return {
           ok: false,
@@ -81,6 +83,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
+    if (!Number.isFinite(quantity) || !Number.isInteger(quantity)) {
+      return { ok: false, error: "Quantity must be a whole number." };
+    }
     if (quantity <= 0) {
       setItems((prev) => prev.filter((p) => p.productId !== productId));
       return { ok: true };

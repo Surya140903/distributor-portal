@@ -15,11 +15,11 @@ export function MobileNav({
   role,
   userRole,
   canManagePayments,
-  unread = 0,
 }: {
   role: "admin" | "distributor";
   userRole?: UserRole;
   canManagePayments?: boolean;
+  /** @deprecated Notifications live in the header bell. Kept for call-site compat. */
   unread?: number;
 }) {
   const pathname = usePathname();
@@ -36,11 +36,9 @@ export function MobileNav({
           const Icon = item.icon;
           const active = isNavActive(pathname, item.href);
           const badge =
-            item.badge === "notifications" && unread > 0
-              ? unread
-              : item.badge === "cart" && cart && cart.totalItems > 0
-                ? cart.totalItems
-                : null;
+            item.badge === "cart" && cart && cart.totalItems > 0
+              ? cart.totalItems
+              : null;
           return (
             <li key={item.href}>
               <Link

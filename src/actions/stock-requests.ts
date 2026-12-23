@@ -6,17 +6,22 @@ import { execute } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { notifyHeads } from "@/lib/db/notifications";
 import { getProduct } from "@/lib/db/queries";
+import { parseOrError, stockRequestSchema } from "@/lib/validation";
 
 export async function createStockRequest(formData: FormData) {
   const user = await requireUser("DISTRIBUTOR");
-  const productId = String(formData.get("product_id") || "");
-  const requestedQty = Number(formData.get("requested_qty"));
-  const message = String(formData.get("message") || "").trim() || null;
+  const parsed = parseOrError(stockRequestSchema, {
+    product_id: String(formData.get("product_id") || ""),
+    requested_qty: formData.get("requested_qty"),
+    message: String(formData.get("message") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!productId) return { error: "Product is required." };
-  if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
-    return { error: "Enter a valid requested quantity." };
-  }
+  const {
+    product_id: productId,
+    requested_qty: requestedQty,
+    message,
+  } = parsed.data;
 
   const product = await getProduct(productId);
   if (!product || !product.is_active) return { error: "Product not found." };

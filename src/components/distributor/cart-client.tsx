@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatINR } from "@/lib/utils";
+import { LIMITS } from "@/lib/validation";
 
 export function CartClient() {
   const { items, updateQuantity, removeItem, clear, totalAmount, totalItems } =
@@ -71,13 +72,18 @@ export function CartClient() {
                 type="number"
                 min={1}
                 max={item.stockQty}
+                step={1}
                 value={item.quantity}
                 className="w-24"
                 onChange={(e) => {
-                  const result = updateQuantity(
-                    item.productId,
-                    Number(e.target.value)
-                  );
+                  const raw = e.target.value;
+                  if (raw === "") return;
+                  const qty = Number(raw);
+                  if (!Number.isInteger(qty) || qty < 0) {
+                    setError("Quantity must be a whole number.");
+                    return;
+                  }
+                  const result = updateQuantity(item.productId, qty);
                   if (!result.ok) setError(result.error || null);
                   else setError(null);
                 }}
@@ -98,7 +104,8 @@ export function CartClient() {
         <label className="block text-sm font-medium">Order notes</label>
         <Input
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          maxLength={LIMITS.orderNotes}
+          onChange={(e) => setNotes(e.target.value.slice(0, LIMITS.orderNotes))}
           placeholder="Optional delivery note"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">

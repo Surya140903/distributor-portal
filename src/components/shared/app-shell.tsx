@@ -1,6 +1,7 @@
 import { Sidebar } from "@/components/shared/sidebar";
 import { MobileNav } from "@/components/shared/mobile-nav";
-import type { UserRole } from "@/lib/types";
+import { HeaderNotifications } from "@/components/shared/header-notifications";
+import type { Notification, UserRole } from "@/lib/types";
 
 export function AppShell({
   role,
@@ -8,6 +9,7 @@ export function AppShell({
   canManagePayments,
   name,
   unread,
+  notifications = [],
   children,
 }: {
   role: "admin" | "distributor";
@@ -15,6 +17,7 @@ export function AppShell({
   canManagePayments?: boolean;
   name: string;
   unread: number;
+  notifications?: Notification[];
   children: React.ReactNode;
 }) {
   const portalLabel =
@@ -23,6 +26,9 @@ export function AppShell({
       : role === "admin"
         ? "Distributor"
         : "Dealer";
+
+  const notificationRole: UserRole =
+    userRole ?? (role === "admin" ? "HEAD" : "DISTRIBUTOR");
 
   return (
     <div className="app-canvas flex min-h-screen">
@@ -49,15 +55,26 @@ export function AppShell({
                 {role === "admin" ? "Command Center" : "Ordering Desk"}
               </h2>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="hidden max-w-[11rem] truncate rounded-xl border border-teal-100/90 bg-gradient-to-r from-teal-50 to-white px-3 py-1.5 text-xs font-medium text-teal-900 shadow-sm sm:inline">
-                {name}
-              </span>
-              {unread > 0 ? (
-                <span className="rounded-xl bg-gradient-to-r from-amber-400 to-amber-300 px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm shadow-amber-900/10">
-                  {unread} new
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <HeaderNotifications
+                notifications={notifications}
+                unread={unread}
+                role={notificationRole}
+              />
+              <div
+                className="flex items-center gap-2 rounded-full py-0.5 pl-0.5 pr-2 sm:pr-2.5"
+                title={name}
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white shadow-sm"
+                  aria-hidden
+                >
+                  {(name.trim().charAt(0) || "?").toUpperCase()}
                 </span>
-              ) : null}
+                <span className="hidden max-w-[10rem] truncate text-sm font-medium text-slate-700 sm:inline">
+                  {name}
+                </span>
+              </div>
             </div>
           </div>
         </header>

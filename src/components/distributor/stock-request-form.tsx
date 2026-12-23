@@ -5,6 +5,7 @@ import { createStockRequest } from "@/actions/stock-requests";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { LIMITS } from "@/lib/validation";
 
 export function StockRequestForm({
   productId,
@@ -31,11 +32,23 @@ export function StockRequestForm({
       <input type="hidden" name="product_id" value={productId} />
       <div>
         <label className="mb-1 block text-sm">Required quantity</label>
-        <Input name="requested_qty" type="number" min="1" required />
+        <Input
+          name="requested_qty"
+          type="number"
+          min="1"
+          max={LIMITS.quantityMax}
+          step="1"
+          required
+        />
       </div>
       <div>
         <label className="mb-1 block text-sm">Message (optional)</label>
-        <Textarea name="message" rows={2} placeholder="Needed by Friday..." />
+        <Textarea
+          name="message"
+          rows={2}
+          maxLength={LIMITS.stockMessage}
+          placeholder="Needed by Friday..."
+        />
       </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       <Button type="submit" disabled={pending}>

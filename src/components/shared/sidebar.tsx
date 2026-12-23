@@ -18,12 +18,12 @@ export function Sidebar({
   userRole,
   canManagePayments,
   name,
-  unread = 0,
 }: {
   role: "admin" | "distributor";
   userRole?: UserRole;
   canManagePayments?: boolean;
   name: string;
+  /** @deprecated Notifications live in the header bell. Kept for call-site compat. */
   unread?: number;
 }) {
   const pathname = usePathname();
@@ -70,11 +70,9 @@ export function Sidebar({
           const active = isNavActive(pathname, item.href);
           const Icon = item.icon;
           const badge =
-            item.badge === "notifications" && unread > 0
-              ? unread
-              : item.badge === "cart" && cart && cart.totalItems > 0
-                ? cart.totalItems
-                : null;
+            item.badge === "cart" && cart && cart.totalItems > 0
+              ? cart.totalItems
+              : null;
           return (
             <Link
               key={item.href}

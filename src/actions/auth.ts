@@ -9,16 +9,18 @@ import {
   clearSessionCookie,
   setSessionCookie,
 } from "@/lib/session";
+import { parseOrError, signInSchema } from "@/lib/validation";
 
 export async function signIn(formData: FormData) {
   await ensureSeeded();
 
-  const loginName = String(formData.get("login_name") || "").trim();
-  const password = String(formData.get("password") || "");
+  const parsed = parseOrError(signInSchema, {
+    login_name: String(formData.get("login_name") || ""),
+    password: String(formData.get("password") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!loginName || !password) {
-    return { error: "Login name and password are required." };
-  }
+  const { login_name: loginName, password } = parsed.data;
 
   const user = await findUserByLogin(loginName);
   if (!user?.password_hash) {

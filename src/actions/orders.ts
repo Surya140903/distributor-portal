@@ -7,16 +7,25 @@ import {
   updateOrderStatus as updateStatusDb,
 } from "@/lib/db/orders";
 import type { OrderStatus } from "@/lib/types";
+import { parseOrError, placeOrderSchema } from "@/lib/validation";
 
 export async function placeOrder(
   items: { product_id: string; quantity: number }[],
   notes?: string
 ) {
   const user = await requireUser("DISTRIBUTOR");
-  if (!items.length) return { error: "Cart is empty." };
+  const parsed = parseOrError(placeOrderSchema, {
+    items,
+    notes: notes ?? "",
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
   try {
-    const order = await placeOrderDb(user.id, items, notes || null);
+    const order = await placeOrderDb(
+      user.id,
+      parsed.data.items,
+      parsed.data.notes
+    );
     revalidatePath("/distributor/orders");
     revalidatePath("/distributor/catalog");
     revalidatePath("/admin/orders");
@@ -27,8 +36,22 @@ export async function placeOrder(
   }
 }
 
+const ALLOWED_STATUSES: OrderStatus[] = [
+  "pending",
+  "accepted",
+  "dispatched",
+  "delivered",
+  "rejected",
+  "cancelled",
+];
+
 export async function updateOrderStatus(orderId: string, status: OrderStatus) {
   const user = await requireUser();
+
+  if (!orderId?.trim()) return { error: "Order id is required." };
+  if (!ALLOWED_STATUSES.includes(status)) {
+    return { error: "Invalid order status." };
+  }
 
   if (user.role === "DISTRIBUTOR" && status !== "cancelled") {
     return { error: "Dealers can only cancel pending orders." };

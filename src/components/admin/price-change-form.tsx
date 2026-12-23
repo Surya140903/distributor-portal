@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatINR } from "@/lib/utils";
 import type { Category, Product } from "@/lib/types";
+import { LIMITS } from "@/lib/validation";
 
 export function PriceChangeForm({
   products,
@@ -133,6 +134,8 @@ export function PriceChangeForm({
             name="value"
             type="number"
             step="0.01"
+            min={-LIMITS.priceValueMax}
+            max={LIMITS.priceValueMax}
             required
             placeholder={changeType === "percent" ? "e.g. 5 or -2" : "e.g. 50"}
           />
@@ -146,6 +149,7 @@ export function PriceChangeForm({
           <Textarea
             name="note"
             rows={2}
+            maxLength={LIMITS.note}
             placeholder="e.g. April market rate hike"
           />
         </div>

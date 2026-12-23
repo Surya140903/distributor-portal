@@ -232,6 +232,38 @@ export async function distributorOrderTotals(ids: string[]) {
   return totals;
 }
 
+/** Dealers with no orders, stock requests, or payments can be hard-deleted. */
+export async function distributorsWithoutHistory(
+  ids: string[]
+): Promise<Set<string>> {
+  const unused = new Set(ids);
+  if (!ids.length) return unused;
+  const placeholders = ids.map(() => "?").join(",");
+
+  const [orderRows, requestRows, paymentRows] = await Promise.all([
+    queryAll(
+      `SELECT DISTINCT distributor_id FROM orders
+       WHERE distributor_id IN (${placeholders})`,
+      ids
+    ),
+    queryAll(
+      `SELECT DISTINCT distributor_id FROM stock_requests
+       WHERE distributor_id IN (${placeholders})`,
+      ids
+    ),
+    queryAll(
+      `SELECT DISTINCT distributor_id FROM payments
+       WHERE distributor_id IN (${placeholders})`,
+      ids
+    ),
+  ]);
+
+  for (const row of [...orderRows, ...requestRows, ...paymentRows]) {
+    unused.delete(String(row.distributor_id));
+  }
+  return unused;
+}
+
 export async function sumOrderValue(filters?: {
   status?: OrderStatus;
   distributorId?: string;

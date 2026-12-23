@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { restockProduct } from "@/actions/products";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LIMITS } from "@/lib/validation";
 
 export function RestockForm({ productId }: { productId: string }) {
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,8 @@ export function RestockForm({ productId }: { productId: string }) {
           name="quantity"
           type="number"
           min="1"
+          max={LIMITS.quantityMax}
+          step="1"
           required
           className="w-28"
           placeholder="Qty"
@@ -37,7 +40,7 @@ export function RestockForm({ productId }: { productId: string }) {
       </div>
       <div className="flex-1">
         <label className="mb-1 block text-xs text-slate-500">Note</label>
-        <Input name="note" placeholder="Optional" />
+        <Input name="note" maxLength={LIMITS.note} placeholder="Optional" />
       </div>
       <Button type="submit" variant="secondary" disabled={pending}>
         {pending ? "..." : "Restock"}

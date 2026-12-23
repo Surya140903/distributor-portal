@@ -3,19 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { requireAboveHead } from "@/lib/auth";
 import { confirmPayment } from "@/lib/db/payments";
+import { confirmPaymentSchema, parseOrError } from "@/lib/validation";
 
 export async function confirmOrderPayment(formData: FormData) {
   const actor = await requireAboveHead();
 
-  const orderId = String(formData.get("order_id") || "").trim();
-  const amountRaw = String(formData.get("amount") || "").trim();
-  const note = String(formData.get("note") || "").trim() || null;
-  const amount = Number(amountRaw);
+  const parsed = parseOrError(confirmPaymentSchema, {
+    order_id: String(formData.get("order_id") || ""),
+    amount: formData.get("amount"),
+    note: String(formData.get("note") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!orderId) return { error: "Order is required." };
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return { error: "Enter a valid payment amount greater than zero." };
-  }
+  const { order_id: orderId, amount, note } = parsed.data;
 
   try {
     const result = await confirmPayment({

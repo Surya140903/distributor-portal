@@ -1,6 +1,5 @@
 import type { ElementType } from "react";
 import {
-  Bell,
   Boxes,
   ClipboardList,
   IndianRupee,
@@ -18,7 +17,7 @@ export type NavItem = {
   label: string;
   shortLabel?: string;
   icon: ElementType;
-  badge?: "notifications" | "cart";
+  badge?: "cart";
 };
 
 const adminBaseNav: NavItem[] = [
@@ -38,13 +37,6 @@ const adminBaseNav: NavItem[] = [
     icon: PackageSearch,
   },
   { href: "/admin/distributors", label: "Dealers", shortLabel: "Dealers", icon: Users },
-  {
-    href: "/admin/notifications",
-    label: "Notifications",
-    shortLabel: "Alerts",
-    icon: Bell,
-    badge: "notifications",
-  },
 ];
 
 const paymentsNav: NavItem = {
@@ -88,13 +80,6 @@ export const distributorNav: NavItem[] = [
     shortLabel: "Requests",
     icon: PackageSearch,
   },
-  {
-    href: "/distributor/notifications",
-    label: "Notifications",
-    shortLabel: "Alerts",
-    icon: Bell,
-    badge: "notifications",
-  },
 ];
 
 export function getAdminMobileNav(
@@ -111,7 +96,7 @@ export function getAdminMobileNav(
     canManagePayments
       ? nav.find((i) => i.href === "/admin/payments")!
       : nav.find((i) => i.href === "/admin/inventory")!,
-    nav.find((i) => i.href === "/admin/notifications")!,
+    nav.find((i) => i.href === "/admin/stock-requests")!,
   ];
 }
 
@@ -122,7 +107,7 @@ export const distributorMobileNav: NavItem[] = [
   distributorNav[1],
   distributorNav[2],
   distributorNav[3],
-  distributorNav[5],
+  distributorNav[4],
 ];
 
 export function isNavActive(pathname: string, href: string) {

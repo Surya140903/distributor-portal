@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Category, Product } from "@/lib/types";
+import { LIMITS } from "@/lib/validation";
 
 export function ProductForm({
   product,
@@ -41,11 +42,23 @@ export function ProductForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm font-medium">Name</label>
-          <Input name="name" required defaultValue={product?.name || ""} />
+          <Input
+            name="name"
+            required
+            maxLength={LIMITS.productName}
+            defaultValue={product?.name || ""}
+          />
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium">SKU</label>
-          <Input name="sku" required defaultValue={product?.sku || ""} />
+          <Input
+            name="sku"
+            required
+            maxLength={LIMITS.productSku}
+            pattern="[A-Za-z0-9._/\-]+"
+            title="Letters, numbers, and . _ / - only"
+            defaultValue={product?.sku || ""}
+          />
         </div>
       </div>
 
@@ -54,6 +67,7 @@ export function ProductForm({
         <Textarea
           name="description"
           rows={3}
+          maxLength={LIMITS.productDescription}
           defaultValue={product?.description || ""}
         />
       </div>
@@ -81,6 +95,7 @@ export function ProductForm({
             type="number"
             step="0.01"
             min="0"
+            max={LIMITS.priceValueMax}
             required
             defaultValue={product?.price ?? 0}
           />
@@ -94,6 +109,8 @@ export function ProductForm({
             name="stock_qty"
             type="number"
             min="0"
+            max={LIMITS.quantityMax}
+            step="1"
             required
             defaultValue={product?.stock_qty ?? 0}
           />
@@ -106,6 +123,8 @@ export function ProductForm({
             name="low_stock_threshold"
             type="number"
             min="0"
+            max={LIMITS.quantityMax}
+            step="1"
             defaultValue={product?.low_stock_threshold ?? 10}
           />
         </div>
@@ -113,7 +132,8 @@ export function ProductForm({
 
       <div>
         <label className="mb-1 block text-sm font-medium">Product image</label>
-        <Input name="image" type="file" accept="image/*" />
+        <Input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+        <p className="mt-1 text-xs text-slate-500">Max 900KB · JPEG, PNG, WebP, GIF</p>
       </div>
 
       <label className="flex items-center gap-2 text-sm">

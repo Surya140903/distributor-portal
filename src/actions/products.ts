@@ -7,15 +7,26 @@ import { newId, nowIso } from "@/lib/db/ids";
 import { adjustProductStock } from "@/lib/db/inventory";
 import { notifyDistributors } from "@/lib/db/notifications";
 import { getProduct } from "@/lib/db/queries";
-import type { PriceChangeFrequency, PriceChangeType } from "@/lib/types";
+import type { PriceChangeType } from "@/lib/types";
 import { formatINR } from "@/lib/utils";
+import {
+  parseOrError,
+  priceChangeSchema,
+  restockSchema,
+  upsertCategorySchema,
+  upsertProductSchema,
+} from "@/lib/validation";
 
 export async function upsertCategory(formData: FormData) {
   await requireAdmin();
-  const id = String(formData.get("id") || "");
-  const name = String(formData.get("name") || "").trim();
-  const description = String(formData.get("description") || "").trim() || null;
-  if (!name) return { error: "Category name is required." };
+  const parsed = parseOrError(upsertCategorySchema, {
+    id: String(formData.get("id") || ""),
+    name: String(formData.get("name") || ""),
+    description: String(formData.get("description") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const { id, name, description } = parsed.data;
 
   if (id) {
     await execute(
@@ -33,38 +44,57 @@ export async function upsertCategory(formData: FormData) {
   return { success: true };
 }
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
 async function saveImage(file: File | null) {
   if (!file || file.size <= 0) return null;
   if (file.size > 900_000) {
     throw new Error("Image too large (max 900KB for free hosting)");
   }
+  const mime = file.type || "";
+  if (!ALLOWED_IMAGE_TYPES.has(mime)) {
+    throw new Error("Image must be JPEG, PNG, WebP, or GIF.");
+  }
   const buffer = Buffer.from(await file.arrayBuffer());
-  const mime = file.type || "image/jpeg";
   return `data:${mime};base64,${buffer.toString("base64")}`;
 }
 
 export async function upsertProduct(formData: FormData) {
   const user = await requireAdmin();
 
-  const id = String(formData.get("id") || "");
-  const name = String(formData.get("name") || "").trim();
-  const description = String(formData.get("description") || "").trim() || null;
-  const sku = String(formData.get("sku") || "").trim();
-  const categoryId = String(formData.get("category_id") || "") || null;
-  const price = Number(formData.get("price"));
-  const stockQty = Number(formData.get("stock_qty"));
-  const lowStockThreshold = Number(formData.get("low_stock_threshold") || 10);
+  const parsed = parseOrError(upsertProductSchema, {
+    id: String(formData.get("id") || ""),
+    name: String(formData.get("name") || ""),
+    description: String(formData.get("description") || ""),
+    sku: String(formData.get("sku") || ""),
+    category_id: String(formData.get("category_id") || ""),
+    price: formData.get("price"),
+    stock_qty: formData.get("stock_qty"),
+    low_stock_threshold: formData.get("low_stock_threshold") || 10,
+    existing_image_path: String(formData.get("existing_image_path") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const {
+    id,
+    name,
+    description,
+    sku,
+    category_id: categoryId,
+    price,
+    stock_qty: stockQty,
+    low_stock_threshold: lowStockThreshold,
+    existing_image_path: existingImage,
+  } = parsed.data;
+
   const isActive =
     formData.get("is_active") === "on" || formData.get("is_active") === "true";
-  const existingImage =
-    String(formData.get("existing_image_path") || "") || null;
   const imageFile = formData.get("image") as File | null;
-
-  if (!name || !sku) return { error: "Name and SKU are required." };
-  if (!Number.isFinite(price) || price < 0) return { error: "Invalid price." };
-  if (!Number.isFinite(stockQty) || stockQty < 0) {
-    return { error: "Invalid stock quantity." };
-  }
 
   let imagePath = existingImage;
   try {
@@ -157,14 +187,14 @@ export async function upsertProduct(formData: FormData) {
 
 export async function restockProduct(formData: FormData) {
   const user = await requireAdmin();
-  const productId = String(formData.get("product_id") || "");
-  const quantity = Number(formData.get("quantity"));
-  const note = String(formData.get("note") || "").trim() || null;
+  const parsed = parseOrError(restockSchema, {
+    product_id: String(formData.get("product_id") || ""),
+    quantity: formData.get("quantity"),
+    note: String(formData.get("note") || ""),
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!productId) return { error: "Product is required." };
-  if (!Number.isFinite(quantity) || quantity <= 0) {
-    return { error: "Enter a positive quantity." };
-  }
+  const { product_id: productId, quantity, note } = parsed.data;
 
   try {
     await adjustProductStock(productId, quantity, "restock", user.id, note);
@@ -209,47 +239,38 @@ function computeNewPrice(
 export async function applyPriceChanges(formData: FormData) {
   const user = await requireAdmin();
 
-  const changeType = String(formData.get("change_type") || "") as PriceChangeType;
-  const frequencyRaw = String(formData.get("frequency") || "adhoc");
-  const frequency = (
-    ["weekly", "monthly", "adhoc"].includes(frequencyRaw)
-      ? frequencyRaw
-      : "adhoc"
-  ) as PriceChangeFrequency;
-  const value = Number(formData.get("value"));
-  const note = String(formData.get("note") || "").trim() || null;
-  const scope = String(formData.get("scope") || "all");
-  const productId = String(formData.get("product_id") || "");
-  const categoryId = String(formData.get("category_id") || "");
-  const notifyDealers = formData.get("notify_dealers") === "on";
+  const parsed = parseOrError(priceChangeSchema, {
+    change_type: String(formData.get("change_type") || ""),
+    frequency: String(formData.get("frequency") || "adhoc"),
+    value: formData.get("value"),
+    note: String(formData.get("note") || ""),
+    scope: String(formData.get("scope") || "all"),
+    product_id: String(formData.get("product_id") || ""),
+    category_id: String(formData.get("category_id") || ""),
+    notify_dealers: formData.get("notify_dealers") === "on",
+  });
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!["set", "percent", "amount"].includes(changeType)) {
-    return { error: "Choose how to change the price." };
-  }
-  if (!Number.isFinite(value)) {
-    return { error: "Enter a valid price adjustment value." };
-  }
-  if (changeType === "set" && value < 0) {
-    return { error: "New price cannot be negative." };
-  }
-  if (changeType === "percent" && value === 0) {
-    return { error: "Percent change cannot be zero." };
-  }
-  if (changeType === "amount" && value === 0) {
-    return { error: "Amount change cannot be zero." };
-  }
+  const {
+    change_type: changeType,
+    frequency,
+    value,
+    note,
+    scope,
+    product_id: productId,
+    category_id: categoryId,
+    notify_dealers: notifyDealers,
+  } = parsed.data;
 
   let products: Array<Record<string, unknown>>;
   if (scope === "product") {
-    if (!productId) return { error: "Select a product." };
-    const row = await getProduct(productId);
+    const row = await getProduct(productId || "");
     if (!row) return { error: "Product not found." };
     products = [{ id: row.id, name: row.name, price: row.price }];
   } else if (scope === "category") {
-    if (!categoryId) return { error: "Select a category." };
     products = await queryAll(
       `SELECT id, name, price FROM products WHERE category_id = ? AND is_active = 1`,
-      [categoryId]
+      [categoryId || ""]
     );
   } else {
     products = await queryAll(

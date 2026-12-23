@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatINR } from "@/lib/utils";
+import { LIMITS } from "@/lib/validation";
 
 export function ConfirmPaymentForm({
   orderId,
@@ -65,10 +66,19 @@ export function ConfirmPaymentForm({
           type="number"
           min="0.01"
           step="0.01"
-          max={balanceDue}
+          max={Math.min(balanceDue, LIMITS.priceValueMax)}
           required
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (next === "") {
+              setAmount("");
+              return;
+            }
+            const n = Number(next);
+            if (!Number.isFinite(n) || n < 0) return;
+            setAmount(next);
+          }}
           placeholder={`Max ${balanceDue}`}
         />
         <p className="mt-1 text-xs text-slate-500">
@@ -82,6 +92,7 @@ export function ConfirmPaymentForm({
         <Textarea
           name="note"
           rows={2}
+          maxLength={LIMITS.paymentNote}
           placeholder="UPI / cash / bank transfer reference"
         />
       </div>

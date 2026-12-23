@@ -7,6 +7,7 @@ import { signIn } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { LIMITS } from "@/lib/validation";
 
 export function LoginForm({ size = "md" }: { size?: "md" | "lg" }) {
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +52,7 @@ export function LoginForm({ size = "md" }: { size?: "md" | "lg" }) {
             id="login_name"
             name="login_name"
             required
+            maxLength={LIMITS.loginName}
             autoComplete="username"
             placeholder="your login name"
             className={cn(
@@ -86,6 +88,7 @@ export function LoginForm({ size = "md" }: { size?: "md" | "lg" }) {
             name="password"
             type={showPassword ? "text" : "password"}
             required
+            maxLength={LIMITS.passwordMax}
             autoComplete="current-password"
             placeholder="••••••••"
             className={cn(

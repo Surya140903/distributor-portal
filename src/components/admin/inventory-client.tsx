@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/shared/product-image";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatINR } from "@/lib/utils";
@@ -51,6 +52,11 @@ export function InventoryClient({
     const el = document.getElementById(`product-${highlightId}`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [highlightId, filtered]);
+
+  function closeProductDialog() {
+    setEditing(null);
+    setShowCreate(false);
+  }
 
   return (
     <div className="space-y-5">
@@ -107,33 +113,24 @@ export function InventoryClient({
         </div>
       </Card>
 
-      {(showCreate || editing) && (
-        <Card className="animate-pop border-teal-200">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">
-              {editing ? `Edit ${editing.name}` : "New product"}
-            </h2>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setEditing(null);
-                setShowCreate(false);
-              }}
-            >
-              Close
-            </Button>
-          </div>
-          <ProductForm
-            product={editing}
-            categories={categories}
-            onDone={() => {
-              setEditing(null);
-              setShowCreate(false);
-            }}
-          />
-        </Card>
-      )}
+      <Dialog
+        open={showCreate || !!editing}
+        onClose={closeProductDialog}
+        title={editing ? `Edit ${editing.name}` : "New product"}
+        description={
+          editing
+            ? "Update product details, pricing, and stock."
+            : "Add a product to the catalog."
+        }
+        size="lg"
+      >
+        <ProductForm
+          key={editing?.id || "new-product"}
+          product={editing}
+          categories={categories}
+          onDone={closeProductDialog}
+        />
+      </Dialog>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((product) => {
@@ -197,7 +194,6 @@ export function InventoryClient({
                   onClick={() => {
                     setEditing(product);
                     setShowCreate(false);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                 >
                   <Pencil className="h-3.5 w-3.5" />
