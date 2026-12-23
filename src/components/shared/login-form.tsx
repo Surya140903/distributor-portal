@@ -6,17 +6,19 @@ import { Eye, EyeOff, Lock, User } from "lucide-react";
 import { signIn } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
-export function LoginForm() {
+export function LoginForm({ size = "md" }: { size?: "md" | "lg" }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [showPassword, setShowPassword] = useState(false);
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "";
+  const large = size === "lg";
 
   return (
     <form
-      className="space-y-4"
+      className={cn(large ? "space-y-5" : "space-y-4")}
       action={(formData) => {
         setError(null);
         startTransition(async () => {
@@ -30,13 +32,19 @@ export function LoginForm() {
       <div>
         <label
           htmlFor="login_name"
-          className="mb-1.5 block text-sm font-medium text-slate-700"
+          className={cn(
+            "mb-1.5 block font-medium text-slate-700",
+            large ? "mb-2 text-base" : "text-sm"
+          )}
         >
           Login name
         </label>
         <div className="relative">
           <User
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className={cn(
+              "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400",
+              large ? "h-5 w-5" : "h-4 w-4"
+            )}
             aria-hidden
           />
           <Input
@@ -45,7 +53,12 @@ export function LoginForm() {
             required
             autoComplete="username"
             placeholder="your login name"
-            className="rounded-xl border-slate-200/90 bg-white py-3 pl-10 pr-3 shadow-sm shadow-slate-900/[0.03] transition focus:border-teal-400 focus:shadow-md focus:shadow-teal-900/5"
+            className={cn(
+              "rounded-xl border-slate-200/90 bg-white shadow-sm shadow-slate-900/[0.03] transition focus:border-teal-400 focus:shadow-md focus:shadow-teal-900/5",
+              large
+                ? "py-3.5 pl-12 pr-4 text-base"
+                : "py-3 pl-10 pr-3 text-sm"
+            )}
           />
         </div>
       </div>
@@ -53,13 +66,19 @@ export function LoginForm() {
       <div>
         <label
           htmlFor="password"
-          className="mb-1.5 block text-sm font-medium text-slate-700"
+          className={cn(
+            "mb-1.5 block font-medium text-slate-700",
+            large ? "mb-2 text-base" : "text-sm"
+          )}
         >
           Password
         </label>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className={cn(
+              "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400",
+              large ? "h-5 w-5" : "h-4 w-4"
+            )}
             aria-hidden
           />
           <Input
@@ -69,7 +88,12 @@ export function LoginForm() {
             required
             autoComplete="current-password"
             placeholder="••••••••"
-            className="rounded-xl border-slate-200/90 bg-white py-3 pl-10 pr-11 shadow-sm shadow-slate-900/[0.03] transition focus:border-teal-400 focus:shadow-md focus:shadow-teal-900/5"
+            className={cn(
+              "rounded-xl border-slate-200/90 bg-white shadow-sm shadow-slate-900/[0.03] transition focus:border-teal-400 focus:shadow-md focus:shadow-teal-900/5",
+              large
+                ? "py-3.5 pl-12 pr-12 text-base"
+                : "py-3 pl-10 pr-11 text-sm"
+            )}
           />
           <button
             type="button"
@@ -78,9 +102,9 @@ export function LoginForm() {
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
             {showPassword ? (
-              <EyeOff className="h-4 w-4" />
+              <EyeOff className={large ? "h-5 w-5" : "h-4 w-4"} />
             ) : (
-              <Eye className="h-4 w-4" />
+              <Eye className={large ? "h-5 w-5" : "h-4 w-4"} />
             )}
           </button>
         </div>
@@ -88,7 +112,10 @@ export function LoginForm() {
 
       {error ? (
         <p
-          className="rounded-xl border border-red-200/80 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          className={cn(
+            "rounded-xl border border-red-200/80 bg-red-50 text-red-700",
+            large ? "px-4 py-3 text-base" : "px-3.5 py-2.5 text-sm"
+          )}
           role="alert"
         >
           {error}
@@ -97,7 +124,10 @@ export function LoginForm() {
 
       <Button
         type="submit"
-        className="mt-1 w-full rounded-xl py-3 text-[15px] shadow-lg shadow-teal-900/20"
+        className={cn(
+          "mt-1 w-full rounded-xl shadow-lg shadow-teal-900/20",
+          large ? "py-3.5 text-base" : "py-3 text-[15px]"
+        )}
         disabled={pending}
       >
         {pending ? (

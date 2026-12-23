@@ -1,5 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Fraunces } from "next/font/google";
+import {
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  SITE_TAGLINE,
+  getSiteUrl,
+} from "@/lib/site";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -12,10 +19,66 @@ const fraunces = Fraunces({
   subsets: ["latin"],
 });
 
+const siteUrl = getSiteUrl();
+
+export const viewport: Viewport = {
+  themeColor: "#0f766e",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
-  title: "Universal Pipes Dealer Portal · Pipes & Fittings",
-  description:
-    "Universal Pipes dealer portal for CPVC, uPVC, SWR, agri and plumbing fittings — inventory, catalog, and fulfillment.",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: `${SITE_NAME} ${SITE_TAGLINE} · Pipes & Fittings`,
+    template: `%s · ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  keywords: [...SITE_KEYWORDS],
+  applicationName: `${SITE_NAME} Portal`,
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: "business",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: siteUrl,
+    siteName: `${SITE_NAME} ${SITE_TAGLINE}`,
+    title: `${SITE_NAME} ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    images: [
+      {
+        url: "/brand/og-share.jpg",
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME} — CPVC, uPVC, SWR and plumbing fittings`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+    images: ["/brand/og-share.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
 
 export default function RootLayout({

@@ -1,119 +1,118 @@
-import Image from "next/image";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/shared/login-form";
+import { LoginVisualPanel } from "@/components/shared/login-visual";
 import { ensureSeeded } from "@/lib/db/seed";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: `Sign in to the ${SITE_NAME} dealer and distributor portal. Manage inventory, catalog orders, and fulfillment for CPVC, uPVC, SWR and plumbing fittings.`,
+  alternates: { canonical: "/login" },
+  openGraph: {
+    title: `Sign in · ${SITE_NAME} Portal`,
+    description: SITE_DESCRIPTION,
+    url: "/login",
+    images: [
+      {
+        url: "/brand/login-pipes-stack.jpg",
+        width: 1280,
+        height: 720,
+        alt: `${SITE_NAME} dealer portal`,
+      },
+    ],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  await ensureSeeded();
+  try {
+    await ensureSeeded();
+  } catch {
+    // Login UI still renders; sign-in action will surface DB errors if needed.
+  }
   const params = await searchParams;
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-[#031014]">
-      <div className="absolute inset-0">
-        <Image
-          src="/brand/cover-hero.jpg"
-          alt="Universal Pipes catalog — pipes and fittings"
-          fill
-          priority
-          className="object-cover object-center scale-105 login-hero-zoom"
-          sizes="100vw"
-        />
-        <div className="login-pipe-veil absolute inset-0" />
-        <div className="absolute inset-0 opacity-[0.12] mix-blend-overlay [background-image:linear-gradient(rgba(255,255,255,0.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:48px_48px]" />
-      </div>
+    <div className="flex min-h-screen flex-col bg-[#eef4f1] lg:flex-row">
+      {/* Visual half */}
+      <aside className="relative isolate flex min-h-[48vh] w-full flex-col justify-center overflow-hidden bg-[#031014] px-8 py-12 sm:px-12 sm:py-14 lg:min-h-screen lg:w-1/2 lg:px-14 lg:py-16 xl:px-20">
+        <LoginVisualPanel />
 
-      <div className="drift-a pointer-events-none absolute -left-28 top-0 h-[28rem] w-[28rem] rounded-full bg-teal-400/20 blur-3xl" />
-      <div className="drift-b pointer-events-none absolute -right-20 bottom-[-4rem] h-[26rem] w-[26rem] rounded-full bg-amber-400/12 blur-3xl" />
-
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-5 py-12 sm:px-8 lg:flex-row lg:items-center lg:gap-16 lg:py-16">
-        {/* Brand / story — one job: name the portal */}
-        <div className="animate-rise hidden min-w-0 flex-1 text-white lg:block">
-          <p className="font-[family-name:var(--font-fraunces)] text-6xl font-semibold tracking-tight text-white xl:text-7xl">
-            Universal Pipes
+        <div className="relative z-10 w-full max-w-2xl text-white">
+          <p className="font-[family-name:var(--font-fraunces)] text-6xl font-semibold tracking-tight sm:text-7xl xl:text-8xl">
+            {SITE_NAME}
           </p>
-          <div className="mt-4 h-1 w-24 origin-left rounded-full bg-gradient-to-r from-teal-300 via-amber-300 to-transparent animate-rise-delay-1" />
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.34em] text-teal-200/90">
-            Dealer Portal
+          <div className="mt-5 h-1.5 w-24 rounded-full bg-gradient-to-r from-teal-300 to-amber-300" />
+          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.34em] text-teal-200 sm:text-base">
+            {SITE_TAGLINE}
           </p>
-          <h1 className="mt-6 max-w-lg text-3xl font-semibold leading-snug text-white xl:text-4xl">
-            Stock, order, and fulfill{" "}
-            <span className="brand-shimmer">pipes &amp; fittings</span> in one
-            place.
+          <h1 className="mt-7 text-3xl font-semibold leading-snug text-white sm:text-4xl xl:text-5xl">
+            Stock, order, and fulfill pipes &amp; fittings in one place.
           </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-teal-50/80 xl:text-lg">
-            Live reserves for CPVC, uPVC, SWR and more — clear fulfillment, no
-            overselling.
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-teal-50/90 sm:text-xl">
+            Live reserves for CPVC, uPVC, SWR and more — clear fulfillment for
+            dealers and distributors.
           </p>
-        </div>
-
-        {/* Sign-in — interaction surface */}
-        <div className="animate-rise-delay-1 w-full max-w-[26rem] self-center lg:shrink-0 lg:self-auto">
-          <div className="mb-8 text-center text-white lg:hidden">
-            <p className="font-[family-name:var(--font-fraunces)] text-4xl font-semibold tracking-tight sm:text-5xl">
-              Universal Pipes
-            </p>
-            <div className="mx-auto mt-3 h-0.5 w-16 rounded-full bg-gradient-to-r from-teal-300 to-amber-300" />
-            <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-teal-200">
-              Dealer portal
-            </p>
-          </div>
-
-          <div className="login-panel rounded-[1.75rem] p-6 sm:p-8">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-teal-700">
-                  Sign in
-                </p>
-                <h2 className="mt-1.5 text-2xl font-semibold text-slate-900 sm:text-3xl">
-                  Welcome back
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  Enter your dealer credentials to open the portal.
-                </p>
-              </div>
-              <div
-                className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-teal-800 text-sm font-bold text-white shadow-lg shadow-teal-900/20 sm:flex"
-                aria-hidden
-              >
-                UP
-              </div>
-            </div>
-
-            {params.error === "inactive" ? (
-              <p
-                className="mt-5 rounded-xl border border-red-200/80 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
-                role="alert"
-              >
-                Your account is inactive. Contact the Head.
-              </p>
-            ) : null}
-
-            <div className="mt-6">
-              <Suspense
-                fallback={
-                  <div className="space-y-4">
-                    <div className="h-[4.25rem] animate-pulse rounded-xl bg-slate-100" />
-                    <div className="h-[4.25rem] animate-pulse rounded-xl bg-slate-100" />
-                    <div className="h-11 animate-pulse rounded-xl bg-slate-100" />
-                  </div>
-                }
-              >
-                <LoginForm />
-              </Suspense>
-            </div>
-          </div>
-
-          <p className="mt-5 text-center text-[11px] tracking-wide text-teal-100/55">
+          <p className="mt-10 text-sm tracking-[0.22em] text-teal-100/65 sm:text-base">
             CPVC · uPVC · SWR · Agri · Plumbing
           </p>
         </div>
-      </div>
+      </aside>
+
+      {/* Form half — fills the panel, less empty margin */}
+      <main className="relative flex w-full flex-1 items-center justify-center px-6 py-12 sm:px-10 lg:w-1/2 lg:px-14 xl:px-20">
+        <div className="login-fade w-full max-w-lg">
+          <div className="mb-10">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-teal-800 text-lg font-bold text-white shadow-md shadow-teal-900/20">
+              UP
+            </div>
+            <p className="mt-6 text-sm font-semibold uppercase tracking-[0.24em] text-teal-700">
+              Sign in
+            </p>
+            <h2 className="mt-2 font-[family-name:var(--font-fraunces)] text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
+              Welcome back
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-slate-600 sm:text-lg">
+              Enter your dealer credentials to open the portal.
+            </p>
+          </div>
+
+          {params.error === "inactive" ? (
+            <p
+              className="mb-6 rounded-xl border border-red-200/80 bg-red-50 px-4 py-3 text-base text-red-700"
+              role="alert"
+            >
+              Your account is inactive. Contact the Head.
+            </p>
+          ) : null}
+
+          <Suspense
+            fallback={
+              <div className="space-y-5">
+                <div className="h-16 animate-pulse rounded-xl bg-slate-200/80" />
+                <div className="h-16 animate-pulse rounded-xl bg-slate-200/80" />
+                <div className="h-14 animate-pulse rounded-xl bg-slate-200/80" />
+              </div>
+            }
+          >
+            <LoginForm size="lg" />
+          </Suspense>
+
+          <p className="mt-10 text-sm text-slate-500">
+            Authorized dealers, distributors &amp; admins
+          </p>
+        </div>
+      </main>
     </div>
   );
 }
