@@ -48,22 +48,22 @@ export default async function LoginPage({
       <aside className="relative isolate flex min-h-[48vh] w-full flex-col justify-center overflow-hidden bg-[#031014] px-8 py-12 sm:px-12 sm:py-14 lg:min-h-screen lg:w-1/2 lg:px-14 lg:py-16 xl:px-20">
         <LoginVisualPanel />
 
-        <div className="relative z-10 w-full max-w-2xl text-white">
-          <p className="font-[family-name:var(--font-fraunces)] text-6xl font-semibold tracking-tight sm:text-7xl xl:text-8xl">
+        <div className="relative z-10 w-full max-w-xl text-white">
+          <p className="font-[family-name:var(--font-fraunces)] text-4xl font-semibold tracking-tight sm:text-5xl xl:text-6xl">
             {SITE_NAME}
           </p>
-          <div className="mt-5 h-1.5 w-24 rounded-full bg-gradient-to-r from-teal-300 to-amber-300" />
-          <p className="mt-6 text-sm font-semibold uppercase tracking-[0.34em] text-teal-200 sm:text-base">
+          <div className="mt-4 h-1 w-20 rounded-full bg-gradient-to-r from-teal-300 to-amber-300" />
+          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.3em] text-teal-200 sm:text-sm">
             {SITE_TAGLINE}
           </p>
-          <h1 className="mt-7 text-3xl font-semibold leading-snug text-white sm:text-4xl xl:text-5xl">
+          <h1 className="mt-5 max-w-md text-2xl font-semibold leading-snug text-white sm:text-3xl xl:text-[2rem] xl:leading-snug">
             Stock, order, and fulfill pipes &amp; fittings in one place.
           </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-teal-50/90 sm:text-xl">
+          <p className="mt-4 max-w-md text-base leading-relaxed text-teal-50/90 sm:text-lg">
             Live reserves for CPVC, uPVC, SWR and more — clear fulfillment for
             dealers and distributors.
           </p>
-          <p className="mt-10 text-sm tracking-[0.22em] text-teal-100/65 sm:text-base">
+          <p className="mt-8 text-xs tracking-[0.2em] text-teal-100/65 sm:text-sm">
             CPVC · uPVC · SWR · Agri · Plumbing
           </p>
         </div>
