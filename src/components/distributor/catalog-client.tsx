@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { PackageSearch, Search, ShoppingCart, X } from "lucide-react";
 import { ProductImage } from "@/components/shared/product-image";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -21,25 +21,29 @@ export function CatalogClient({
 }) {
   const { addItem } = useCart();
   const [q, setQ] = useState("");
+  const deferredQ = useDeferredValue(q);
   const [categoryId, setCategoryId] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [requestFor, setRequestFor] = useState<Product | null>(null);
 
   const filtered = useMemo(() => {
+    const needle = deferredQ.trim().toLowerCase();
     return products.filter((p) => {
       const matchesCategory = !categoryId || p.category_id === categoryId;
+      if (!matchesCategory) return false;
+      if (!needle) return true;
       const hay = `${p.name} ${p.sku} ${p.description || ""}`.toLowerCase();
-      const matchesQ = !q || hay.includes(q.toLowerCase());
-      return matchesCategory && matchesQ;
+      return hay.includes(needle);
     });
-  }, [products, q, categoryId]);
+  }, [products, deferredQ, categoryId]);
 
   const activeCategory = categories.find((c) => c.id === categoryId);
+  const filtering = q !== deferredQ;
 
   return (
     <div className="space-y-5">
-      <div className="catalog-toolbar sticky top-[4.25rem] z-20 -mx-1 space-y-3 rounded-[1.35rem] px-1 py-1 backdrop-blur-xl md:top-[4.5rem]">
-        <div className="glass-panel grid gap-3 rounded-[1.35rem] p-3 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="catalog-toolbar sticky top-[4.25rem] z-20 -mx-1 space-y-3 rounded-[1.35rem] px-1 py-1 md:top-[4.5rem]">
+        <div className="catalog-filter-panel grid gap-3 rounded-[1.35rem] p-3 md:grid-cols-[1fr_auto] md:items-center">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -66,6 +70,9 @@ export function CatalogClient({
             {products.length} products
             {activeCategory ? (
               <span className="text-slate-400"> · {activeCategory.name}</span>
+            ) : null}
+            {filtering ? (
+              <span className="text-slate-400"> · filtering…</span>
             ) : null}
           </p>
         </div>
@@ -160,18 +167,24 @@ export function CatalogClient({
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div
+          className={cn(
+            "grid gap-4 sm:grid-cols-2 xl:grid-cols-3",
+            filtering && "opacity-70"
+          )}
+        >
           {filtered.map((product, index) => {
             const low = product.stock_qty <= product.low_stock_threshold;
             const out = product.stock_qty <= 0;
+            const animate = index < 6;
             return (
               <article
                 key={product.id}
                 className={cn(
-                  "product-card group flex flex-col overflow-hidden rounded-[1.35rem] border border-[var(--line)] bg-white/92 shadow-[var(--shadow)] backdrop-blur-sm",
-                  index % 3 === 1 && "animate-rise-delay-1",
-                  index % 3 === 2 && "animate-rise-delay-2",
-                  index % 3 === 0 && "animate-rise"
+                  "product-card group flex flex-col overflow-hidden rounded-[1.35rem] border border-[var(--line)] bg-white shadow-[var(--shadow)]",
+                  animate && index % 3 === 1 && "animate-rise-delay-1",
+                  animate && index % 3 === 2 && "animate-rise-delay-2",
+                  animate && index % 3 === 0 && "animate-rise"
                 )}
               >
                 <div className="relative overflow-hidden">
@@ -179,10 +192,11 @@ export function CatalogClient({
                     path={product.image_path}
                     alt={product.name}
                     className="h-44 w-full rounded-none sm:h-48"
+                    priority={index < 3}
                   />
                   <span
                     className={cn(
-                      "absolute left-3 top-3 rounded-lg px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur-sm",
+                      "absolute left-3 top-3 rounded-lg px-2.5 py-1 text-xs font-semibold shadow-sm",
                       out
                         ? "bg-red-500/90 text-white"
                         : low

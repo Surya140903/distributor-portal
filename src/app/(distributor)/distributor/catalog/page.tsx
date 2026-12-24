@@ -5,16 +5,17 @@ import { listCategories, listProducts } from "@/lib/db/queries";
 
 export default async function CatalogPage() {
   await requireUser("DISTRIBUTOR");
+  const [products, categories] = await Promise.all([
+    listProducts({ activeOnly: true }),
+    listCategories(),
+  ]);
   return (
     <div className="space-y-6">
       <PageHero
         title="Product catalog"
         subtitle="Browse live stock, add what you need, or request more when shelves run thin."
       />
-      <CatalogClient
-        products={await listProducts({ activeOnly: true })}
-        categories={await listCategories()}
-      />
+      <CatalogClient products={products} categories={categories} />
     </div>
   );
 }

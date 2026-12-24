@@ -7,10 +7,14 @@ export function ProductImage({
   path,
   alt,
   className = "h-28 w-full",
+  priority = false,
+  sizes = "(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 320px",
 }: {
   path: string | null | undefined;
   alt: string;
   className?: string;
+  priority?: boolean;
+  sizes?: string;
 }) {
   const url = productImageUrl(path);
   if (!url) {
@@ -25,6 +29,9 @@ export function ProductImage({
       </div>
     );
   }
+
+  const isDataUrl = url.startsWith("data:");
+
   return (
     <div
       className={cn(
@@ -32,7 +39,15 @@ export function ProductImage({
         className
       )}
     >
-      <Image src={url} alt={alt} fill className="object-cover" unoptimized />
+      <Image
+        src={url}
+        alt={alt}
+        fill
+        sizes={sizes}
+        priority={priority}
+        className="object-cover"
+        unoptimized={isDataUrl}
+      />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/25 via-transparent to-transparent" />
     </div>
   );

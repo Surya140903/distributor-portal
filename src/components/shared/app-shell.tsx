@@ -42,9 +42,9 @@ export function AppShell({
         />
       </div>
       <div className="flex min-h-screen flex-1 flex-col md:pl-72">
-        <header className="sticky top-0 z-30 border-b border-teal-900/5 bg-white/70 px-4 py-3.5 shadow-[0_8px_30px_rgba(10,40,35,0.04)] backdrop-blur-xl md:px-8">
+        <header className="sticky top-0 z-30 border-b border-teal-900/5 bg-white px-4 py-3.5 shadow-[0_8px_30px_rgba(10,40,35,0.04)] md:px-8">
           <div className="flex items-center justify-between gap-3">
-            <div className="animate-rise min-w-0">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="hidden h-2 w-2 rounded-full bg-teal-500 shadow-[0_0_0_3px_rgba(20,184,166,0.25)] sm:inline-block" />
                 <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">

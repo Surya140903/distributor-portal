@@ -14,8 +14,8 @@ import { PageHero } from "@/components/shared/page-hero";
 import { SectionHeader } from "@/components/shared/section-header";
 import {
   getAdminDashboardStats,
+  listLowStockProducts,
   listOrders,
-  listProducts,
 } from "@/lib/db/queries";
 import { getReceivablesSummary } from "@/lib/db/payments";
 import { formatDateTime, formatINR } from "@/lib/utils";
@@ -24,20 +24,18 @@ export default async function AdminDashboardPage() {
   const user = await requireAdmin();
   const headScope = user.role === "HEAD" ? { headId: user.id } : undefined;
 
-  const stats = await getAdminDashboardStats();
-  const receivables = await getReceivablesSummary(headScope);
-  const recentOrders = (
-    await listOrders(user.role === "HEAD" ? { headId: user.id } : undefined)
-  ).slice(0, 8);
-  const pendingOrders = (
-    await listOrders({
-      status: "pending",
-      ...(user.role === "HEAD" ? { headId: user.id } : {}),
-    })
-  ).slice(0, 6);
-  const lowStockItems = (await listProducts({ activeOnly: true })).filter(
-    (p) => p.stock_qty <= p.low_stock_threshold
-  );
+  const [stats, receivables, recentOrders, pendingOrders, lowStockItems] =
+    await Promise.all([
+      getAdminDashboardStats(),
+      getReceivablesSummary(headScope),
+      listOrders({ ...(headScope || {}), limit: 8 }),
+      listOrders({
+        status: "pending",
+        ...(headScope || {}),
+        limit: 6,
+      }),
+      listLowStockProducts(12),
+    ]);
 
   const openPayments =
     receivables.pendingCount + receivables.partialCount;

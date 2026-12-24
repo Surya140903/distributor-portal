@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { PackagePlus, Pencil, Plus, Search } from "lucide-react";
 import { ProductForm } from "@/components/admin/product-form";
 import { RestockForm } from "@/components/admin/restock-form";
 import { ProductImage } from "@/components/shared/product-image";
@@ -24,15 +24,17 @@ export function InventoryClient({
   highlightId?: string;
 }) {
   const [editing, setEditing] = useState<Product | null>(null);
+  const [restocking, setRestocking] = useState<Product | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">(
     "all"
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (stockFilter === "low" && p.stock_qty > p.low_stock_threshold) return false;
       if (stockFilter === "out" && p.stock_qty !== 0) return false;
@@ -45,7 +47,7 @@ export function InventoryClient({
         p.categories?.name?.toLowerCase().includes(q)
       );
     });
-  }, [products, query, stockFilter, statusFilter]);
+  }, [products, deferredQuery, stockFilter, statusFilter]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -132,8 +134,28 @@ export function InventoryClient({
         />
       </Dialog>
 
+      <Dialog
+        open={!!restocking}
+        onClose={() => setRestocking(null)}
+        title={restocking ? `Restock ${restocking.name}` : "Restock"}
+        description={
+          restocking
+            ? `Current stock: ${restocking.stock_qty}. Add units to inventory.`
+            : undefined
+        }
+        size="sm"
+      >
+        {restocking ? (
+          <RestockForm
+            key={restocking.id}
+            productId={restocking.id}
+            onDone={() => setRestocking(null)}
+          />
+        ) : null}
+      </Dialog>
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((product) => {
+        {filtered.map((product, index) => {
           const low = product.stock_qty <= product.low_stock_threshold;
           const highlighted = highlightId === product.id;
           return (
@@ -141,15 +163,14 @@ export function InventoryClient({
               key={product.id}
               id={`product-${product.id}`}
               className={`product-card space-y-3 overflow-hidden p-3 ${
-                highlighted
-                  ? "ring-2 ring-amber-400 ring-offset-2"
-                  : ""
+                highlighted ? "ring-2 ring-amber-400 ring-offset-2" : ""
               }`}
             >
               <ProductImage
                 path={product.image_path}
                 alt={product.name}
                 className="product-media h-44 w-full"
+                priority={index < 3}
               />
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -199,8 +220,16 @@ export function InventoryClient({
                   <Pencil className="h-3.5 w-3.5" />
                   Edit
                 </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => setRestocking(product)}
+                >
+                  <PackagePlus className="h-3.5 w-3.5" />
+                  Restock
+                </Button>
               </div>
-              <RestockForm productId={product.id} />
             </Card>
           );
         })}

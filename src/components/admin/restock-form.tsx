@@ -6,7 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LIMITS } from "@/lib/validation";
 
-export function RestockForm({ productId }: { productId: string }) {
+export function RestockForm({
+  productId,
+  onDone,
+}: {
+  productId: string;
+  onDone?: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -20,7 +26,10 @@ export function RestockForm({ productId }: { productId: string }) {
         startTransition(async () => {
           const result = await restockProduct(fd);
           if (result.error) setError(result.error);
-          else setSuccess(true);
+          else {
+            setSuccess(true);
+            onDone?.();
+          }
         });
       }}
     >

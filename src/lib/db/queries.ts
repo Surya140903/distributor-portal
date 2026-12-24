@@ -4,17 +4,18 @@ import {
   mapInventoryTransaction,
   mapOrder,
   mapOrderItem,
+  mapPayment,
   mapPriceChange,
   mapProduct,
   mapStockRequest,
   mapUser,
 } from "@/lib/db/mappers";
-import { listPaymentsForOrder } from "@/lib/db/payments";
 import type {
   Category,
   InventoryTransaction,
   Order,
   OrderStatus,
+  Payment,
   PriceChange,
   Product,
   StockRequest,
@@ -86,32 +87,109 @@ export async function listProducts(opts?: {
 export async function getProduct(id: string): Promise<Product | null> {
   const row = await queryOne(`SELECT * FROM products WHERE id = ?`, [id]);
   if (!row) return null;
-  const cat = row.category_id
-    ? (await listCategories()).find((c) => c.id === row.category_id) || null
-    : null;
+  let cat = null;
+  if (row.category_id) {
+    const catRow = await queryOne(`SELECT * FROM categories WHERE id = ?`, [
+      String(row.category_id),
+    ]);
+    cat = catRow ? mapCategory(catRow) : null;
+  }
   return mapProduct(row, cat);
+}
+
+export async function listLowStockProducts(limit = 12): Promise<Product[]> {
+  const rows = await queryAll(
+    `SELECT * FROM products
+     WHERE is_active = 1 AND stock_qty <= low_stock_threshold
+     ORDER BY stock_qty ASC, name ASC
+     LIMIT ?`,
+    [limit]
+  );
+  const cats = Object.fromEntries(
+    (await listCategories()).map((c) => [c.id, c])
+  );
+  return rows.map((r) =>
+    mapProduct(r, r.category_id ? cats[String(r.category_id)] : null)
+  );
 }
 
 async function attachOrderExtras(
   row: Record<string, unknown>,
   opts?: { includePayments?: boolean }
 ): Promise<Order> {
-  const items = (
-    await queryAll(`SELECT * FROM order_items WHERE order_id = ?`, [
-      String(row.id),
-    ])
-  ).map(mapOrderItem);
+  const [order] = await attachOrdersExtrasBatch([row], opts);
+  return order;
+}
 
-  const user = await findUserById(String(row.distributor_id));
-  const payments = opts?.includePayments
-    ? await listPaymentsForOrder(String(row.id))
-    : undefined;
+async function attachOrdersExtrasBatch(
+  rows: Record<string, unknown>[],
+  opts?: { includePayments?: boolean }
+): Promise<Order[]> {
+  if (!rows.length) return [];
 
-  return mapOrder(row, {
-    order_items: items,
-    users: user,
-    profiles: user,
-    payments,
+  const orderIds = rows.map((row) => String(row.id));
+  const distributorIds = [
+    ...new Set(rows.map((row) => String(row.distributor_id))),
+  ];
+
+  const itemPlaceholders = orderIds.map(() => "?").join(",");
+  const itemRows = await queryAll(
+    `SELECT * FROM order_items WHERE order_id IN (${itemPlaceholders})`,
+    orderIds
+  );
+  const itemsByOrder = new Map<string, ReturnType<typeof mapOrderItem>[]>();
+  for (const item of itemRows) {
+    const orderId = String(item.order_id);
+    const list = itemsByOrder.get(orderId);
+    const mapped = mapOrderItem(item);
+    if (list) list.push(mapped);
+    else itemsByOrder.set(orderId, [mapped]);
+  }
+
+  const userPlaceholders = distributorIds.map(() => "?").join(",");
+  const userRows = await queryAll(
+    `SELECT * FROM users WHERE id IN (${userPlaceholders})`,
+    distributorIds
+  );
+  const usersById = Object.fromEntries(
+    userRows.map((user) => [String(user.id), mapUser(user)])
+  );
+
+  const paymentsByOrder = new Map<string, Payment[]>();
+  if (opts?.includePayments) {
+    const paymentRows = await queryAll(
+      `SELECT p.*,
+              o.order_number AS order_number,
+              d.full_name AS distributor_name,
+              c.full_name AS confirmed_by_name
+       FROM payments p
+       JOIN orders o ON o.id = p.order_id
+       JOIN users d ON d.id = p.distributor_id
+       JOIN users c ON c.id = p.confirmed_by
+       WHERE p.order_id IN (${itemPlaceholders})
+       ORDER BY p.confirmed_at DESC`,
+      orderIds
+    );
+    for (const payment of paymentRows) {
+      const orderId = String(payment.order_id);
+      const list = paymentsByOrder.get(orderId);
+      const mapped = mapPayment(payment);
+      if (list) list.push(mapped);
+      else paymentsByOrder.set(orderId, [mapped]);
+    }
+  }
+
+  return rows.map((row) => {
+    const id = String(row.id);
+    const user = usersById[String(row.distributor_id)] || null;
+    return mapOrder(row, {
+      order_items: itemsByOrder.get(id) || [],
+      users: user,
+      profiles: user,
+      payments: opts?.includePayments
+        ? paymentsByOrder.get(id) || []
+        : undefined,
+    });
   });
 }
 
@@ -119,9 +197,10 @@ export async function listOrders(filters?: {
   status?: string;
   distributorId?: string;
   headId?: string;
+  limit?: number;
 }): Promise<Order[]> {
   let sql = `SELECT o.* FROM orders o`;
-  const params: string[] = [];
+  const params: Array<string | number> = [];
   if (filters?.headId) {
     sql += ` JOIN users d ON d.id = o.distributor_id`;
   }
@@ -139,8 +218,12 @@ export async function listOrders(filters?: {
     params.push(filters.headId);
   }
   sql += ` ORDER BY o.created_at DESC`;
+  if (filters?.limit && filters.limit > 0) {
+    sql += ` LIMIT ?`;
+    params.push(filters.limit);
+  }
   const rows = await queryAll(sql, params);
-  return Promise.all(rows.map((row) => attachOrderExtras(row)));
+  return attachOrdersExtrasBatch(rows);
 }
 
 export async function getOrder(
@@ -163,27 +246,61 @@ export async function getOrder(
 
 export async function listStockRequests(opts?: {
   distributorId?: string;
+  limit?: number;
 }): Promise<StockRequest[]> {
-  const rows = opts?.distributorId
-    ? await queryAll(
-        `SELECT * FROM stock_requests WHERE distributor_id = ? ORDER BY created_at DESC`,
-        [opts.distributorId]
-      )
-    : await queryAll(
-        `SELECT * FROM stock_requests ORDER BY created_at DESC`
-      );
+  let sql = `SELECT * FROM stock_requests WHERE 1=1`;
+  const params: Array<string | number> = [];
+  if (opts?.distributorId) {
+    sql += ` AND distributor_id = ?`;
+    params.push(opts.distributorId);
+  }
+  sql += ` ORDER BY created_at DESC`;
+  if (opts?.limit && opts.limit > 0) {
+    sql += ` LIMIT ?`;
+    params.push(opts.limit);
+  }
+  const rows = await queryAll(sql, params);
+  if (!rows.length) return [];
 
-  return Promise.all(
-    rows.map(async (r) => {
-      const user = await findUserById(String(r.distributor_id));
-      const product = await getProduct(String(r.product_id));
-      return mapStockRequest(r, {
-        users: user,
-        profiles: user,
-        products: product,
-      });
-    })
+  const distributorIds = [
+    ...new Set(rows.map((r) => String(r.distributor_id))),
+  ];
+  const productIds = [...new Set(rows.map((r) => String(r.product_id)))];
+
+  const [userRows, productRows, categories] = await Promise.all([
+    queryAll(
+      `SELECT * FROM users WHERE id IN (${distributorIds.map(() => "?").join(",")})`,
+      distributorIds
+    ),
+    queryAll(
+      `SELECT * FROM products WHERE id IN (${productIds.map(() => "?").join(",")})`,
+      productIds
+    ),
+    listCategories(),
+  ]);
+
+  const usersById = Object.fromEntries(
+    userRows.map((user) => [String(user.id), mapUser(user)])
   );
+  const cats = Object.fromEntries(categories.map((c) => [c.id, c]));
+  const productsById = Object.fromEntries(
+    productRows.map((product) => [
+      String(product.id),
+      mapProduct(
+        product,
+        product.category_id ? cats[String(product.category_id)] : null
+      ),
+    ])
+  );
+
+  return rows.map((r) => {
+    const user = usersById[String(r.distributor_id)] || null;
+    return mapStockRequest(r, {
+      users: user,
+      profiles: user,
+      products: productsById[String(r.product_id)] || null,
+    });
+  });
 }
 
 export async function countActiveProducts() {
@@ -371,14 +488,22 @@ export async function listPriceChanges(limit = 30): Promise<PriceChange[]> {
     `SELECT * FROM price_changes ORDER BY created_at DESC LIMIT ?`,
     [limit]
   );
-  return Promise.all(
-    rows.map(async (r) => {
-      const product = await getProduct(String(r.product_id));
-      return mapPriceChange(
-        r,
-        product ? { name: product.name, sku: product.sku } : null
-      );
-    })
+  if (!rows.length) return [];
+
+  const productIds = [...new Set(rows.map((r) => String(r.product_id)))];
+  const productRows = await queryAll(
+    `SELECT id, name, sku FROM products WHERE id IN (${productIds.map(() => "?").join(",")})`,
+    productIds
+  );
+  const productsById = Object.fromEntries(
+    productRows.map((p) => [
+      String(p.id),
+      { name: String(p.name), sku: String(p.sku) },
+    ])
+  );
+
+  return rows.map((r) =>
+    mapPriceChange(r, productsById[String(r.product_id)] || null)
   );
 }
 
@@ -401,7 +526,7 @@ export async function getDistributorDashboardStats(distributorId: string) {
       [distributorId]
     ).then((r) => Number(r?.c ?? 0)),
     sumOrderValue({ distributorId, excludeTerminal: true }),
-    listOrders({ distributorId }).then((orders) => orders.slice(0, 5)),
+    listOrders({ distributorId, limit: 5 }),
   ]);
 
   return {

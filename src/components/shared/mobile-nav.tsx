@@ -30,7 +30,7 @@ export function MobileNav({
   const cart = useCartOptional();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-teal-100/80 bg-white/90 shadow-[0_-8px_30px_rgba(15,118,110,0.08)] backdrop-blur-xl md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-teal-100/80 bg-white shadow-[0_-8px_30px_rgba(15,118,110,0.08)] md:hidden">
       <ul className="grid grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon;

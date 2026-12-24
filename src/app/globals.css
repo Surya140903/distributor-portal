@@ -240,33 +240,26 @@ h3 {
 }
 
 .product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
   transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s ease,
-    border-color 0.3s ease;
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .product-card:hover {
-  transform: translateY(-5px);
   box-shadow: var(--shadow-lift);
   border-color: rgba(20, 184, 166, 0.4);
 }
 
-.product-card:hover .product-media {
-  transform: scale(1.04);
-}
-
-.product-media {
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 .catalog-toolbar {
-  background: linear-gradient(
-    180deg,
-    rgba(244, 250, 247, 0.92) 0%,
-    rgba(244, 250, 247, 0.72) 70%,
-    transparent 100%
-  );
+  background: #f4faf7;
+}
+
+.catalog-filter-panel {
+  background: #ffffff;
+  border: 1px solid rgba(15, 118, 110, 0.12);
+  box-shadow: var(--shadow);
 }
 
 .stat-tile {

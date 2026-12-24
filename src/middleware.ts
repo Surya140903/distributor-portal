@@ -14,6 +14,9 @@ type EdgeSession = {
   role: EdgeRole;
 };
 
+/** Re-sign only after this fraction of the idle window has elapsed. */
+const REFRESH_AFTER_RATIO = 0.25;
+
 function secretKey() {
   const secret =
     process.env.SESSION_SECRET || "riyaz-dev-session-secret-change-me";
@@ -27,6 +30,11 @@ function isAdminRole(role: EdgeRole) {
 function isWithinIdleWindow(iat: unknown) {
   if (typeof iat !== "number") return false;
   return Date.now() / 1000 - iat <= SESSION_IDLE_SECONDS;
+}
+
+function needsSessionRefresh(iat: number) {
+  const age = Date.now() / 1000 - iat;
+  return age >= SESSION_IDLE_SECONDS * REFRESH_AFTER_RATIO;
 }
 
 function clearSessionCookie(response: NextResponse) {
@@ -57,6 +65,18 @@ async function attachRefreshedSession(
   return response;
 }
 
+async function maybeRefreshSession(
+  response: NextResponse,
+  session: EdgeSession,
+  iat: number,
+  force = false
+) {
+  if (force || needsSessionRefresh(iat)) {
+    return attachRefreshedSession(response, session);
+  }
+  return response;
+}
+
 async function readSession(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -68,15 +88,19 @@ async function readSession(request: NextRequest) {
       (payload.role !== "ABOVE_HEAD" &&
         payload.role !== "HEAD" &&
         payload.role !== "DISTRIBUTOR") ||
+      typeof payload.iat !== "number" ||
       !isWithinIdleWindow(payload.iat)
     ) {
       return null;
     }
     return {
-      userId: payload.userId,
-      loginName: payload.loginName,
-      role: payload.role as EdgeRole,
-    } satisfies EdgeSession;
+      session: {
+        userId: payload.userId,
+        loginName: payload.loginName,
+        role: payload.role as EdgeRole,
+      } satisfies EdgeSession,
+      iat: payload.iat,
+    };
   } catch {
     return null;
   }
@@ -85,7 +109,9 @@ async function readSession(request: NextRequest) {
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const hadCookie = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
-  const session = await readSession(request);
+  const parsed = await readSession(request);
+  const session = parsed?.session ?? null;
+  const iat = parsed?.iat ?? 0;
   const isAuthRoute = path.startsWith("/login");
   const isAdminRoute = path.startsWith("/admin");
   const isDistributorRoute = path.startsWith("/distributor");
@@ -122,7 +148,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (session) {
-    return attachRefreshedSession(NextResponse.next(), session);
+    return maybeRefreshSession(NextResponse.next(), session, iat);
   }
 
   return NextResponse.next();

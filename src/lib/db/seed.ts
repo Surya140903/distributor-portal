@@ -52,6 +52,11 @@ const SEED_USERS = [
   },
 ];
 
+const globalForSeed = globalThis as unknown as {
+  __riyazSeedReady?: boolean;
+  __riyazSeedInFlight?: Promise<{ seeded: boolean }>;
+};
+
 async function ensureAboveHeadExists() {
   const existingFlag = await queryOne(
     `SELECT id FROM users
@@ -190,11 +195,44 @@ async function ensureDealerHeadsLinked() {
   );
 }
 
-export async function seedDatabase() {
+async function runPostSeedMaintenance() {
+  await safeEnsureAboveHead();
+  try {
+    await syncCanonicalAdminCredentials();
+  } catch (error) {
+    console.error(
+      "[seed] admin credential sync skipped:",
+      error instanceof Error ? error.message : error
+    );
+  }
+  try {
+    await ensureDealerHeadsLinked();
+  } catch (error) {
+    console.error(
+      "[seed] dealer head link skipped:",
+      error instanceof Error ? error.message : error
+    );
+  }
+}
+
+async function seedDatabaseInner() {
   if (
     process.env.NEXT_PHASE === "phase-production-build" ||
     process.env.CI === "true"
   ) {
+    return { seeded: false };
+  }
+
+  // Cheap path for every authenticated request after first warm check.
+  if (globalForSeed.__riyazSeedReady) {
+    return { seeded: false };
+  }
+
+  // Check BEFORE any bcrypt — hashing 5 passwords was the main TTFB killer.
+  const existing = await queryOne(`SELECT COUNT(*) AS c FROM users`);
+  if (Number(existing?.c ?? 0) > 0) {
+    await runPostSeedMaintenance();
+    globalForSeed.__riyazSeedReady = true;
     return { seeded: false };
   }
 
@@ -212,8 +250,8 @@ export async function seedDatabase() {
 
   try {
     const result = await withTransaction(async () => {
-      const existing = await queryOne(`SELECT COUNT(*) AS c FROM users`);
-      if (Number(existing?.c ?? 0) > 0) return { seeded: false as const };
+      const again = await queryOne(`SELECT COUNT(*) AS c FROM users`);
+      if (Number(again?.c ?? 0) > 0) return { seeded: false as const };
 
       let headId: string | null = null;
 
@@ -369,43 +407,30 @@ export async function seedDatabase() {
       return { seeded: true as const };
     });
 
-    await safeEnsureAboveHead();
-    try {
-      await syncCanonicalAdminCredentials();
-    } catch (error) {
-      console.error(
-        "[seed] admin credential sync skipped:",
-        error instanceof Error ? error.message : error
-      );
-    }
-    try {
-      await ensureDealerHeadsLinked();
-    } catch (error) {
-      console.error(
-        "[seed] dealer head link skipped:",
-        error instanceof Error ? error.message : error
-      );
-    }
-
+    await runPostSeedMaintenance();
+    globalForSeed.__riyazSeedReady = true;
     return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes("UNIQUE")) {
-      await safeEnsureAboveHead();
-      try {
-        await syncCanonicalAdminCredentials();
-      } catch {
-        // ignore
-      }
-      try {
-        await ensureDealerHeadsLinked();
-      } catch {
-        // ignore
-      }
+      await runPostSeedMaintenance();
+      globalForSeed.__riyazSeedReady = true;
       return { seeded: false };
     }
     throw error;
   }
+}
+
+export async function seedDatabase() {
+  if (globalForSeed.__riyazSeedReady) {
+    return { seeded: false };
+  }
+  if (!globalForSeed.__riyazSeedInFlight) {
+    globalForSeed.__riyazSeedInFlight = seedDatabaseInner().finally(() => {
+      globalForSeed.__riyazSeedInFlight = undefined;
+    });
+  }
+  return globalForSeed.__riyazSeedInFlight;
 }
 
 export async function ensureSeeded() {
