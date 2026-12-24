@@ -1,9 +1,11 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/session-constants";
+import {
+  SESSION_COOKIE,
+  SESSION_IDLE_SECONDS,
+  sessionCookieOptions,
+} from "@/lib/session-constants";
 import type { UserRole } from "@/lib/types";
-
-const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 const VALID_ROLES: UserRole[] = ["ABOVE_HEAD", "HEAD", "DISTRIBUTOR"];
 
@@ -23,11 +25,16 @@ function isUserRole(value: unknown): value is UserRole {
   return typeof value === "string" && VALID_ROLES.includes(value as UserRole);
 }
 
+function isWithinIdleWindow(iat: unknown) {
+  if (typeof iat !== "number") return false;
+  return Date.now() / 1000 - iat <= SESSION_IDLE_SECONDS;
+}
+
 export async function createSessionToken(payload: SessionPayload) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${MAX_AGE}s`)
+    .setExpirationTime(`${SESSION_IDLE_SECONDS}s`)
     .sign(secretKey());
 }
 
@@ -37,7 +44,8 @@ export async function verifySessionToken(token: string) {
     if (
       typeof payload.userId !== "string" ||
       typeof payload.loginName !== "string" ||
-      !isUserRole(payload.role)
+      !isUserRole(payload.role) ||
+      !isWithinIdleWindow(payload.iat)
     ) {
       return null;
     }
@@ -55,11 +63,8 @@ export async function setSessionCookie(payload: SessionPayload) {
   const token = await createSessionToken(payload);
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: MAX_AGE,
+    ...sessionCookieOptions,
+    maxAge: SESSION_IDLE_SECONDS,
   });
 }
 

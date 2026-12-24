@@ -1,8 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { jwtVerify } from "jose";
-import { SESSION_COOKIE } from "@/lib/session-constants";
+import { SignJWT, jwtVerify } from "jose";
+import {
+  SESSION_COOKIE,
+  SESSION_IDLE_SECONDS,
+  sessionCookieOptions,
+} from "@/lib/session-constants";
 
 type EdgeRole = "ABOVE_HEAD" | "HEAD" | "DISTRIBUTOR";
+
+type EdgeSession = {
+  userId: string;
+  loginName: string;
+  role: EdgeRole;
+};
 
 function secretKey() {
   const secret =
@@ -14,6 +24,39 @@ function isAdminRole(role: EdgeRole) {
   return role === "HEAD" || role === "ABOVE_HEAD";
 }
 
+function isWithinIdleWindow(iat: unknown) {
+  if (typeof iat !== "number") return false;
+  return Date.now() / 1000 - iat <= SESSION_IDLE_SECONDS;
+}
+
+function clearSessionCookie(response: NextResponse) {
+  response.cookies.set(SESSION_COOKIE, "", {
+    ...sessionCookieOptions,
+    maxAge: 0,
+  });
+  return response;
+}
+
+async function mintSessionToken(session: EdgeSession) {
+  return new SignJWT(session)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime(`${SESSION_IDLE_SECONDS}s`)
+    .sign(secretKey());
+}
+
+async function attachRefreshedSession(
+  response: NextResponse,
+  session: EdgeSession
+) {
+  const token = await mintSessionToken(session);
+  response.cookies.set(SESSION_COOKIE, token, {
+    ...sessionCookieOptions,
+    maxAge: SESSION_IDLE_SECONDS,
+  });
+  return response;
+}
+
 async function readSession(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -21,16 +64,19 @@ async function readSession(request: NextRequest) {
     const { payload } = await jwtVerify(token, secretKey());
     if (
       typeof payload.userId !== "string" ||
+      typeof payload.loginName !== "string" ||
       (payload.role !== "ABOVE_HEAD" &&
         payload.role !== "HEAD" &&
-        payload.role !== "DISTRIBUTOR")
+        payload.role !== "DISTRIBUTOR") ||
+      !isWithinIdleWindow(payload.iat)
     ) {
       return null;
     }
     return {
       userId: payload.userId,
+      loginName: payload.loginName,
       role: payload.role as EdgeRole,
-    };
+    } satisfies EdgeSession;
   } catch {
     return null;
   }
@@ -38,6 +84,7 @@ async function readSession(request: NextRequest) {
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  const hadCookie = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   const session = await readSession(request);
   const isAuthRoute = path.startsWith("/login");
   const isAdminRoute = path.startsWith("/admin");
@@ -48,25 +95,34 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", path);
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    return hadCookie ? clearSessionCookie(response) : response;
+  }
+
+  if (!session && hadCookie && isAuthRoute) {
+    return clearSessionCookie(NextResponse.next());
   }
 
   if (session && isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = isAdminRole(session.role) ? "/admin" : "/distributor";
-    return NextResponse.redirect(url);
+    return attachRefreshedSession(NextResponse.redirect(url), session);
   }
 
   if (session && isAdminRoute && !isAdminRole(session.role)) {
     const url = request.nextUrl.clone();
     url.pathname = "/distributor";
-    return NextResponse.redirect(url);
+    return attachRefreshedSession(NextResponse.redirect(url), session);
   }
 
   if (session && isDistributorRoute && session.role !== "DISTRIBUTOR") {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
-    return NextResponse.redirect(url);
+    return attachRefreshedSession(NextResponse.redirect(url), session);
+  }
+
+  if (session) {
+    return attachRefreshedSession(NextResponse.next(), session);
   }
 
   return NextResponse.next();

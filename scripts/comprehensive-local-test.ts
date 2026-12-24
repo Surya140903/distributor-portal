@@ -88,7 +88,7 @@ async function mintCookie(user: User) {
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime("2h")
     .sign(new TextEncoder().encode(SESSION_SECRET));
   return `${SESSION_COOKIE}=${token}`;
 }
