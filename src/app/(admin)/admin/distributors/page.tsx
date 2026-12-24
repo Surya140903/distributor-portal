@@ -13,13 +13,12 @@ import {
   distributorsWithoutHistory,
   listDistributors,
 } from "@/lib/db/queries";
+import { headScopeFor } from "@/lib/roles";
 import { formatINR } from "@/lib/utils";
 
 export default async function DistributorsPage() {
   const user = await requireAdmin();
-  const distributors = await listDistributors(
-    user.role === "HEAD" ? { headId: user.id } : undefined
-  );
+  const distributors = await listDistributors(headScopeFor(user));
   const ids = distributors.map((d) => d.id);
   const [totals, deletableIds] = await Promise.all([
     distributorOrderTotals(ids),

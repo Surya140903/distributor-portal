@@ -310,25 +310,47 @@ export async function countActiveProducts() {
   return Number(row?.c ?? 0);
 }
 
-export async function countDistributors() {
-  const row = await queryOne(
-    `SELECT COUNT(*) AS c FROM users WHERE role = 'DISTRIBUTOR'`
-  );
+export async function countDistributors(opts?: { headId?: string }) {
+  const row = opts?.headId
+    ? await queryOne(
+        `SELECT COUNT(*) AS c FROM users
+         WHERE role = 'DISTRIBUTOR' AND head_id = ?`,
+        [opts.headId]
+      )
+    : await queryOne(
+        `SELECT COUNT(*) AS c FROM users WHERE role = 'DISTRIBUTOR'`
+      );
   return Number(row?.c ?? 0);
 }
 
-export async function countOrdersByStatus(status: OrderStatus) {
-  const row = await queryOne(
-    `SELECT COUNT(*) AS c FROM orders WHERE status = ?`,
-    [status]
-  );
+export async function countOrdersByStatus(
+  status: OrderStatus,
+  opts?: { headId?: string }
+) {
+  const row = opts?.headId
+    ? await queryOne(
+        `SELECT COUNT(*) AS c FROM orders o
+         JOIN users d ON d.id = o.distributor_id
+         WHERE o.status = ? AND d.head_id = ?`,
+        [status, opts.headId]
+      )
+    : await queryOne(`SELECT COUNT(*) AS c FROM orders WHERE status = ?`, [
+        status,
+      ]);
   return Number(row?.c ?? 0);
 }
 
-export async function countOpenStockRequests() {
-  const row = await queryOne(
-    `SELECT COUNT(*) AS c FROM stock_requests WHERE status = 'open'`
-  );
+export async function countOpenStockRequests(opts?: { headId?: string }) {
+  const row = opts?.headId
+    ? await queryOne(
+        `SELECT COUNT(*) AS c FROM stock_requests sr
+         JOIN users d ON d.id = sr.distributor_id
+         WHERE sr.status = 'open' AND d.head_id = ?`,
+        [opts.headId]
+      )
+    : await queryOne(
+        `SELECT COUNT(*) AS c FROM stock_requests WHERE status = 'open'`
+      );
   return Number(row?.c ?? 0);
 }
 
@@ -384,20 +406,33 @@ export async function distributorsWithoutHistory(
 export async function sumOrderValue(filters?: {
   status?: OrderStatus;
   distributorId?: string;
+  headId?: string;
   excludeTerminal?: boolean;
 }) {
-  let sql = `SELECT COALESCE(SUM(total_amount), 0) AS total FROM orders WHERE 1=1`;
+  let sql = filters?.headId
+    ? `SELECT COALESCE(SUM(o.total_amount), 0) AS total
+       FROM orders o
+       JOIN users d ON d.id = o.distributor_id
+       WHERE d.head_id = ?`
+    : `SELECT COALESCE(SUM(total_amount), 0) AS total FROM orders WHERE 1=1`;
   const params: string[] = [];
+  if (filters?.headId) {
+    params.push(filters.headId);
+  }
   if (filters?.status) {
-    sql += ` AND status = ?`;
+    sql += filters?.headId ? ` AND o.status = ?` : ` AND status = ?`;
     params.push(filters.status);
   }
   if (filters?.distributorId) {
-    sql += ` AND distributor_id = ?`;
+    sql += filters?.headId
+      ? ` AND o.distributor_id = ?`
+      : ` AND distributor_id = ?`;
     params.push(filters.distributorId);
   }
   if (filters?.excludeTerminal) {
-    sql += ` AND status NOT IN ('rejected','cancelled')`;
+    sql += filters?.headId
+      ? ` AND o.status NOT IN ('rejected','cancelled')`
+      : ` AND status NOT IN ('rejected','cancelled')`;
   }
   const row = await queryOne(sql, params);
   return Number(row?.total ?? 0);
@@ -440,7 +475,8 @@ export async function listInventoryTransactions(
   );
 }
 
-export async function getAdminDashboardStats() {
+export async function getAdminDashboardStats(opts?: { headId?: string }) {
+  const scope = opts?.headId ? { headId: opts.headId } : undefined;
   const [
     productCount,
     distributorCount,
@@ -454,14 +490,14 @@ export async function getAdminDashboardStats() {
     lowStockCount,
   ] = await Promise.all([
     countActiveProducts(),
-    countDistributors(),
-    countOrdersByStatus("pending"),
-    countOpenStockRequests(),
-    countOrdersByStatus("accepted"),
-    countOrdersByStatus("dispatched"),
-    countOrdersByStatus("delivered"),
-    sumOrderValue({ status: "pending" }),
-    sumOrderValue({ status: "delivered" }),
+    countDistributors(scope),
+    countOrdersByStatus("pending", scope),
+    countOpenStockRequests(scope),
+    countOrdersByStatus("accepted", scope),
+    countOrdersByStatus("dispatched", scope),
+    countOrdersByStatus("delivered", scope),
+    sumOrderValue({ status: "pending", ...scope }),
+    sumOrderValue({ status: "delivered", ...scope }),
     queryOne(
       `SELECT COUNT(*) AS c FROM products
        WHERE is_active = 1 AND stock_qty <= low_stock_threshold`

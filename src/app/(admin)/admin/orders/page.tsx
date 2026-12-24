@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHero } from "@/components/shared/page-hero";
 import { OrdersExportButton } from "@/components/admin/orders-export-button";
 import { listDistributors, listOrders } from "@/lib/db/queries";
+import { headScopeFor } from "@/lib/roles";
 import { formatDateTime, formatINR } from "@/lib/utils";
 import {
   ORDER_STATUS_LABELS,
@@ -29,7 +30,7 @@ export default async function AdminOrdersPage({
 }) {
   const user = await requireAdmin();
   const params = await searchParams;
-  const headScope = user.role === "HEAD" ? { headId: user.id } : {};
+  const headScope = headScopeFor(user) || {};
 
   let filtered = await listOrders({
     status: params.status,
@@ -51,9 +52,7 @@ export default async function AdminOrdersPage({
     );
   }
 
-  const distributors = await listDistributors(
-    user.role === "HEAD" ? { headId: user.id } : undefined
-  );
+  const distributors = await listDistributors(headScopeFor(user));
   const statuses: OrderStatus[] = [
     "pending",
     "accepted",

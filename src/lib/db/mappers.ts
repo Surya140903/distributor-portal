@@ -16,6 +16,15 @@ import { derivePaymentStatus } from "@/lib/types";
 type Row = Record<string, unknown>;
 
 export function mapUser(row: Row): User {
+  // Legacy Turso rows store Above Head as role=HEAD + is_above_head=1.
+  // Normalize so admin scoping treats them as ABOVE_HEAD (see all dealers).
+  const isAboveHeadFlag =
+    Boolean(row.is_above_head) || row.role === "ABOVE_HEAD";
+  const rawRole = String(row.role || "") as User["role"];
+  const role: User["role"] = isAboveHeadFlag
+    ? "ABOVE_HEAD"
+    : rawRole;
+
   return {
     id: String(row.id),
     login_name: String(row.login_name),
@@ -26,10 +35,9 @@ export function mapUser(row: Row): User {
     is_active: Boolean(row.is_active),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
-    role: row.role as User["role"],
+    role,
     head_id: (row.head_id as string) || null,
-    is_above_head:
-      Boolean(row.is_above_head) || row.role === "ABOVE_HEAD",
+    is_above_head: isAboveHeadFlag,
   };
 }
 

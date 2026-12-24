@@ -18,6 +18,20 @@ export function isAboveHead(
   );
 }
 
+/** True for a regular Head (not Above Head / super-admin). */
+export function isScopedHead(
+  user: Pick<User, "role" | "is_above_head" | "login_name">
+): boolean {
+  return user.role === "HEAD" && !isAboveHead(user);
+}
+
+/** Head-only data scope; Above Head sees the full portfolio. */
+export function headScopeFor(
+  user: Pick<User, "id" | "role" | "is_above_head" | "login_name">
+): { headId: string } | undefined {
+  return isScopedHead(user) ? { headId: user.id } : undefined;
+}
+
 export function homePathForRole(role: UserRole): string {
   return isAdminRole(role) ? "/admin" : "/distributor";
 }

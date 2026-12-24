@@ -18,15 +18,16 @@ import {
   listOrders,
 } from "@/lib/db/queries";
 import { getReceivablesSummary } from "@/lib/db/payments";
+import { headScopeFor } from "@/lib/roles";
 import { formatDateTime, formatINR } from "@/lib/utils";
 
 export default async function AdminDashboardPage() {
   const user = await requireAdmin();
-  const headScope = user.role === "HEAD" ? { headId: user.id } : undefined;
+  const headScope = headScopeFor(user);
 
   const [stats, receivables, recentOrders, pendingOrders, lowStockItems] =
     await Promise.all([
-      getAdminDashboardStats(),
+      getAdminDashboardStats(headScope),
       getReceivablesSummary(headScope),
       listOrders({ ...(headScope || {}), limit: 8 }),
       listOrders({

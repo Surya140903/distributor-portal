@@ -8,7 +8,7 @@ import { OrderActions } from "@/components/admin/order-actions";
 import { PaymentSummaryCard } from "@/components/shared/payment-summary-card";
 import { PageHero } from "@/components/shared/page-hero";
 import { getOrder } from "@/lib/db/queries";
-import { canConfirmPayments } from "@/lib/roles";
+import { canConfirmPayments, isScopedHead } from "@/lib/roles";
 import { orderBalanceDue, ORDER_STATUS_LABELS } from "@/lib/types";
 import { formatDateTime, formatINR } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ export default async function AdminOrderDetailPage({
   if (!order) notFound();
 
   if (
-    user.role === "HEAD" &&
+    isScopedHead(user) &&
     order.users?.head_id &&
     order.users.head_id !== user.id
   ) {

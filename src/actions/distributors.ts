@@ -6,6 +6,7 @@ import { boolToInt, execute, queryOne } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/ids";
 import { findUserById, findUserByLogin } from "@/lib/db/queries";
 import { hashPassword } from "@/lib/password";
+import { isScopedHead } from "@/lib/roles";
 import {
   createDistributorSchema,
   parseOrError,
@@ -14,7 +15,9 @@ import {
 
 async function defaultHeadId() {
   const head = await queryOne(
-    `SELECT id FROM users WHERE role = 'HEAD' ORDER BY created_at ASC LIMIT 1`
+    `SELECT id FROM users
+     WHERE role = 'HEAD' AND COALESCE(is_above_head, 0) = 0
+     ORDER BY created_at ASC LIMIT 1`
   );
   return head ? String(head.id) : null;
 }
@@ -47,12 +50,13 @@ export async function createDistributor(formData: FormData) {
     return { error: "Login name already exists." };
   }
 
-  let headId: string | null =
-    actor.role === "HEAD" ? actor.id : assignedHeadId || (await defaultHeadId());
+  let headId: string | null = isScopedHead(actor)
+    ? actor.id
+    : assignedHeadId || (await defaultHeadId());
 
   if (headId) {
     const head = await findUserById(headId);
-    if (!head || head.role !== "HEAD") {
+    if (!head || head.role !== "HEAD" || head.is_above_head) {
       return { error: "Selected Head account is invalid." };
     }
   }
@@ -110,7 +114,7 @@ export async function updateDistributor(formData: FormData) {
     return { error: "Dealer not found." };
   }
 
-  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+  if (isScopedHead(actor) && existing.head_id !== actor.id) {
     return { error: "You can only manage dealers under your Head account." };
   }
 
@@ -143,7 +147,7 @@ export async function toggleDistributorActive(id: string, isActive: boolean) {
     return { error: "Dealer not found." };
   }
 
-  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+  if (isScopedHead(actor) && existing.head_id !== actor.id) {
     return { error: "You can only manage dealers under your Head account." };
   }
 
@@ -165,7 +169,7 @@ export async function deleteDistributor(id: string) {
     return { error: "Dealer not found." };
   }
 
-  if (actor.role === "HEAD" && existing.head_id !== actor.id) {
+  if (isScopedHead(actor) && existing.head_id !== actor.id) {
     return { error: "You can only manage dealers under your Head account." };
   }
 

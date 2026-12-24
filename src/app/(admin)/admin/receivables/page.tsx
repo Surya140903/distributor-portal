@@ -13,15 +13,14 @@ import {
   listPayableOrders,
   listPaymentHistory,
 } from "@/lib/db/payments";
+import { isAboveHead as userIsAboveHead, headScopeFor } from "@/lib/roles";
 import { orderBalanceDue, type PaymentStatus } from "@/lib/types";
 import { formatDateTime, formatINR } from "@/lib/utils";
 
 export default async function AdminReceivablesPage() {
   const user = await requireAdmin();
-  const scope =
-    user.role === "HEAD" ? { headId: user.id } : undefined;
-  const isAboveHead =
-    user.role === "ABOVE_HEAD" || Boolean(user.is_above_head);
+  const scope = headScopeFor(user);
+  const isAboveHead = userIsAboveHead(user);
 
   const [summary, dealers, outstanding, history, headRows] = await Promise.all([
     getReceivablesSummary(scope),
