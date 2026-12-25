@@ -23,6 +23,12 @@ export function getSiteUrl(): string {
 export const SITE_NAME = "Universal Pipes";
 export const SITE_TAGLINE = "Dealer & Distributor Portal";
 
+/** Full horizontal logo (icon + wordmark). */
+export const SITE_LOGO = "/brand/universal-pipes-logo.png";
+/** Square UP pipe mark for favicons / compact UI. */
+export const SITE_LOGO_MARK = "/brand/universal-pipes-mark.png";
+
+
 export const SITE_DESCRIPTION =
   "Universal Pipes dealer and distributor portal for CPVC, uPVC, SWR, agri and plumbing fittings — live inventory, catalog ordering, and fulfillment.";
 

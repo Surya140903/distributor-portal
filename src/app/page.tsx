@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { HomeJsonLd } from "@/components/shared/json-ld";
 import { ensureSeeded } from "@/lib/db/seed";
 import { findUserById } from "@/lib/db/queries";
@@ -92,10 +93,13 @@ export default async function HomePage() {
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-8 sm:px-8 lg:py-10">
         <header className="animate-rise flex items-center justify-between gap-4">
           <div>
-            <p className="font-[family-name:var(--font-fraunces)] text-2xl font-semibold tracking-tight sm:text-3xl">
-              {SITE_NAME}
-            </p>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.28em] text-teal-200/90">
+            <BrandLogo
+              onDark
+              priority
+              imgClassName="h-8 w-auto max-w-[12rem] sm:h-10 sm:max-w-[15rem]"
+              className="w-fit"
+            />
+            <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-teal-200/90">
               {SITE_TAGLINE}
             </p>
           </div>

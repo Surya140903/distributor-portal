@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import { LoginForm } from "@/components/shared/login-form";
 import { LoginVisualPanel } from "@/components/shared/login-visual";
 import { ensureSeeded } from "@/lib/db/seed";
@@ -49,9 +50,12 @@ export default async function LoginPage({
         <LoginVisualPanel />
 
         <div className="relative z-10 w-full max-w-xl text-white">
-          <p className="font-[family-name:var(--font-fraunces)] text-4xl font-semibold tracking-tight sm:text-5xl xl:text-6xl">
-            {SITE_NAME}
-          </p>
+          <BrandLogo
+            onDark
+            priority
+            imgClassName="h-10 w-auto max-w-[16rem] sm:h-12 sm:max-w-[18rem] xl:h-14 xl:max-w-[20rem]"
+            className="w-fit"
+          />
           <div className="mt-4 h-1 w-20 rounded-full bg-gradient-to-r from-teal-300 to-amber-300" />
           <p className="mt-5 text-xs font-semibold uppercase tracking-[0.3em] text-teal-200 sm:text-sm">
             {SITE_TAGLINE}
@@ -73,9 +77,11 @@ export default async function LoginPage({
       <main className="relative flex w-full flex-1 items-center justify-center px-6 py-12 sm:px-10 lg:w-1/2 lg:px-14 xl:px-20">
         <div className="login-fade w-full max-w-lg">
           <div className="mb-10">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-teal-800 text-lg font-bold text-white shadow-md shadow-teal-900/20">
-              UP
-            </div>
+            <BrandLogo
+              priority
+              imgClassName="h-10 w-auto max-w-[14rem] sm:h-11"
+              className="w-fit"
+            />
             <p className="mt-6 text-sm font-semibold uppercase tracking-[0.24em] text-teal-700">
               Sign in
             </p>

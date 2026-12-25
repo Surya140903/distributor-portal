@@ -1,6 +1,7 @@
 import { Sidebar } from "@/components/shared/sidebar";
 import { MobileNav } from "@/components/shared/mobile-nav";
 import { HeaderNotifications } from "@/components/shared/header-notifications";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import type { Notification, UserRole } from "@/lib/types";
 
 export function AppShell({
@@ -45,13 +46,16 @@ export function AppShell({
         <header className="sticky top-0 z-30 border-b border-teal-900/5 bg-white px-4 py-3.5 shadow-[0_8px_30px_rgba(10,40,35,0.04)] md:px-8">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="hidden h-2 w-2 rounded-full bg-teal-500 shadow-[0_0_0_3px_rgba(20,184,166,0.25)] sm:inline-block" />
-                <p className="truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-700">
-                  Universal Pipes · {portalLabel}
-                </p>
+              <div className="flex items-center gap-2.5">
+                <BrandLogo
+                  imgClassName="h-6 w-auto max-w-[9.5rem] sm:h-7 sm:max-w-[11rem]"
+                  className="min-w-0"
+                />
+                <span className="hidden text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-700 sm:inline">
+                  · {portalLabel}
+                </span>
               </div>
-              <h2 className="mt-0.5 truncate font-[family-name:var(--font-fraunces)] text-lg font-semibold text-slate-900 md:text-xl">
+              <h2 className="mt-1 truncate font-[family-name:var(--font-fraunces)] text-lg font-semibold text-slate-900 md:text-xl">
                 {role === "admin" ? "Command Center" : "Ordering Desk"}
               </h2>
             </div>

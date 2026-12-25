@@ -6,6 +6,7 @@ import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/actions/auth";
 import { useCartOptional } from "@/components/distributor/cart-context";
+import { BrandLogo } from "@/components/shared/brand-logo";
 import {
   distributorNav,
   getAdminNav,
@@ -47,18 +48,15 @@ export function Sidebar({
       <div className="pointer-events-none absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] [background-size:20px_20px]" />
 
       <div className="relative border-b border-white/10 px-5 py-7">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-400 to-teal-800 text-sm font-bold text-white shadow-lg shadow-teal-950/50 ring-1 ring-white/15">
-            UP
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-teal-300/90">
-              Universal Pipes
-            </p>
-            <h1 className="truncate text-xl font-semibold text-white">
-              {deskTitle}
-            </h1>
-          </div>
+        <div className="space-y-3">
+          <BrandLogo
+            onDark
+            imgClassName="h-7 w-auto max-w-[11.5rem] sm:h-8"
+            className="w-fit"
+          />
+          <h1 className="truncate text-xl font-semibold text-white">
+            {deskTitle}
+          </h1>
         </div>
         <p className="mt-4 truncate rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-teal-50/85">
           {name}

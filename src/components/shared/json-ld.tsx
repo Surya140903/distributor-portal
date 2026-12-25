@@ -1,5 +1,6 @@
 import {
   SITE_DESCRIPTION,
+  SITE_LOGO,
   SITE_NAME,
   SITE_TAGLINE,
   getSiteUrl,
@@ -16,7 +17,7 @@ export function HomeJsonLd() {
         "@id": `${base}/#organization`,
         name: SITE_NAME,
         url: base,
-        logo: `${base}/favicon.ico`,
+        logo: `${base}${SITE_LOGO}`,
         description: SITE_DESCRIPTION,
         slogan: SITE_TAGLINE,
       },
