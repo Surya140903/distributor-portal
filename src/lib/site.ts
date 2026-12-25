@@ -6,13 +6,10 @@ export function getSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (explicit) return explicit.replace(/\/$/, "");
 
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercel) return `https://${vercel.replace(/\/$/, "")}`;
-
   const render = process.env.RENDER_EXTERNAL_URL?.trim();
   if (render) return render.replace(/\/$/, "");
 
-  // Canonical custom domain for this project (Vercel production).
+  // Canonical production domain (Hostinger Web Apps).
   if (process.env.NODE_ENV === "production") {
     return "https://dealersportal.universalpipes.online";
   }

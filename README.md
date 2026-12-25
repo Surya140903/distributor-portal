@@ -1,6 +1,6 @@
 # Universal Pipes Dealer Portal
 
-Shared login for **Above Head Admin / Head** and **dealer** users. Free hosting: **Vercel + Turso**.
+Shared login for **Above Head Admin / Head** and **dealer** users. Production: **Hostinger Web Apps + Turso**.
 
 ## Quick start (local)
 
@@ -52,9 +52,9 @@ From **Inventory → Market price update**, Admin can raise or lower prices:
 - Scope: all active products, one category, or one product
 - Optional dealer notifications + price-change history log
 
-## Host online (free) — Vercel + Turso
+## Host online — Hostinger + Turso
 
-### 1) Create a free Turso database
+### 1) Turso database (shared; keep even if app host changes)
 
 ```bash
 curl -sSfL https://get.tur.so/install.sh | bash
@@ -64,22 +64,24 @@ turso db show distributor-portal --url
 turso db tokens create distributor-portal
 ```
 
-### 2) Deploy to Vercel (free)
+### 2) Deploy on Hostinger Web Apps (Node.js / Next.js)
 
-```bash
-npx vercel login
-npx vercel --prod
-```
+1. Websites → Web Apps → Add website → connect GitHub `distributor-portal` (`main`).
+2. Domain: `dealersportal.universalpipes.online` (or another subdomain — do not overwrite the marketing site).
+3. Framework: Next.js · Node 22.x · Root `/` · Output `.next`.
+4. Build uses `next build --webpack` (required on Hostinger; Turbopack worker TCP is blocked).
 
-Set these environment variables in the Vercel project:
+Set environment variables:
 
-- `TURSO_DATABASE_URL` = Turso URL from `turso db show … --url`
-- `TURSO_AUTH_TOKEN` = token from `turso db tokens create …`
+- `TURSO_DATABASE_URL` = Turso URL
+- `TURSO_AUTH_TOKEN` = Turso token
 - `SESSION_SECRET` = long random string
+- `SESSION_IDLE_HOURS` = `2`
+- `NEXT_PUBLIC_SITE_URL` = `https://dealersportal.universalpipes.online`
 
 First login seeds Above Head, Head, 3 dealers, and sample products automatically.
 
 ## Notes
 
-- Product images are stored as compact data URLs (max ~900KB) so free serverless hosting needs no file disk.
+- Product images are stored as compact data URLs (max ~900KB) so hosting needs no file disk.
 - SQLite data lives in Turso (persists across deploys).
